@@ -8,6 +8,7 @@ import { EmptyState, Skeleton, buttonClass } from "@/components/ui/primitives";
 import { CartIcon, HeartIcon, TrashIcon } from "@/components/ui/icons";
 import { money } from "@/lib/format";
 import type { PublicProduct } from "@/lib/types";
+import { appPath } from "@/lib/base-path";
 
 /* Stable empty values: a new [] each render would defeat memoisation. */
 const NO_PRODUCTS: PublicProduct[] = [];
@@ -32,7 +33,7 @@ export default function WishlistPage() {
     const controller = new AbortController();
     (async () => {
       try {
-        const res = await fetch(`/api/products?ids=${encodeURIComponent(key)}`, {
+        const res = await fetch(appPath(`/api/products?ids=${encodeURIComponent(key)}`), {
           signal: controller.signal,
         });
         if (!res.ok) throw new Error("lookup failed");

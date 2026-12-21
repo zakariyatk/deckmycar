@@ -8,6 +8,7 @@ import { EmptyState, Skeleton, buttonClass, cx } from "@/components/ui/primitive
 import { AlertIcon, CheckIcon, PinIcon, TruckIcon } from "@/components/ui/icons";
 import { formatDateTime, money, prettyPhone } from "@/lib/format";
 import type { Order, OrderStatus } from "@/lib/types";
+import { appPath } from "@/lib/base-path";
 
 type CustomerOrder = Omit<Order, "lines"> & {
   lines: Array<Omit<Order["lines"][number], "supplierSku">>;
@@ -66,7 +67,7 @@ function OrderPage() {
     const controller = new AbortController();
     (async () => {
       try {
-        const res = await fetch(`/api/orders/${id}`, { signal: controller.signal });
+        const res = await fetch(appPath(`/api/orders/${id}`), { signal: controller.signal });
         if (!res.ok) {
           setState("missing");
           return;

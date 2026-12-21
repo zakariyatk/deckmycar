@@ -20,6 +20,7 @@ import { computeTotals } from "@/lib/cart-math";
 import { QATAR_AREAS, zoneForArea } from "@/lib/settings";
 import { rememberOrder } from "@/lib/order-history";
 import type { DiscountCode, PaymentMethod } from "@/lib/types";
+import { appPath } from "@/lib/base-path";
 
 interface FormState {
   fullName: string;
@@ -145,7 +146,7 @@ export default function CheckoutPage() {
     setCodeChecking(true);
     setCodeError("");
     try {
-      const res = await fetch("/api/discount", {
+      const res = await fetch(appPath("/api/discount"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code, subtotal: totals.subtotal }),
@@ -173,7 +174,7 @@ export default function CheckoutPage() {
     setSubmitting(true);
     setErrors({});
     try {
-      const res = await fetch("/api/orders", {
+      const res = await fetch(appPath("/api/orders"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

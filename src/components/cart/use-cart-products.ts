@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { PricedCartLine, PublicProduct } from "@/lib/types";
 import { priceLines } from "@/lib/cart-math";
 import { useStore } from "../providers";
+import { appPath } from "@/lib/base-path";
 
 /* Stable empty values: a new [] each render would defeat memoisation. */
 const EMPTY_PRODUCTS: Record<string, PublicProduct> = {};
@@ -39,7 +40,7 @@ export function useCartProducts(): {
     const controller = new AbortController();
     (async () => {
       try {
-        const res = await fetch(`/api/products?ids=${encodeURIComponent(key)}`, {
+        const res = await fetch(appPath(`/api/products?ids=${encodeURIComponent(key)}`), {
           signal: controller.signal,
         });
         if (!res.ok) throw new Error("lookup failed");

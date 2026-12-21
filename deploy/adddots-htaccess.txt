@@ -1,0 +1,66 @@
+# ===========================================================================
+# Serving DeckMyCar at https://adddots.com/deckmycar
+# ===========================================================================
+#
+# Paste the block below into the .htaccess file in the public_html folder of
+# the adddots.com hosting account (Hostinger → File Manager → public_html).
+#
+# Put it ABOVE any existing WordPress or site rules. Rewrite rules are read
+# in order, and a catch-all further up would swallow /deckmycar before these
+# rules ever ran.
+#
+# ---------------------------------------------------------------------------
+# WILL THIS WORK ON YOUR PLAN?
+# ---------------------------------------------------------------------------
+# The [P] flag needs mod_proxy, and shared hosting often has it switched off.
+# There is no way to tell from the outside — you find out by trying.
+#
+#   Works   → https://adddots.com/deckmycar shows the shop.
+#   Blocked → that URL returns 500 Internal Server Error, and the hosting
+#             error log says something like "attempt to make remote request
+#             from mod_rewrite without proxy enabled".
+#
+# If it is blocked, do not fight it: ask Hostinger support to enable
+# mod_proxy, or switch to a subdomain (deckmycar.adddots.com), which needs no
+# proxying at all — one CNAME record to Vercel and it works.
+#
+# Nothing here touches the rest of adddots.com. Remove the block and the site
+# is exactly as it was.
+# ===========================================================================
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # /deckmycar with no trailing slash → add one, so relative URLs resolve.
+  RewriteRule ^deckmycar$ /deckmycar/ [R=301,L]
+
+  # Hand everything under /deckmycar/ to the Vercel deployment.
+  #
+  # The target keeps the /deckmycar prefix on purpose: the app is built with
+  # basePath "/deckmycar", so its own pages, assets and API routes live under
+  # that path on Vercel too. Stripping the prefix here would 404.
+  RewriteRule ^deckmycar/(.*)$ https://deckmycar.vercel.app/deckmycar/$1 [P,QSA,L]
+</IfModule>
+
+# ---------------------------------------------------------------------------
+# After pasting
+# ---------------------------------------------------------------------------
+# Check these three, in this order:
+#
+#   1. https://adddots.com/deckmycar          → the shop's homepage
+#   2. https://adddots.com/deckmycar/shop     → the catalogue, with styling
+#      (if the page loads but looks unstyled, the asset requests under
+#      /deckmycar/_next/ are not being proxied — check rule order)
+#   3. https://adddots.com/                   → your existing site, unchanged
+#
+# ---------------------------------------------------------------------------
+# Removing it later
+# ---------------------------------------------------------------------------
+# When deckmycar.com is bought and pointed at Vercel:
+#
+#   1. Delete the block above from .htaccess.
+#   2. Unset NEXT_PUBLIC_BASE_PATH in the Vercel project, and set
+#      NEXT_PUBLIC_SITE_URL to https://deckmycar.com
+#   3. Redeploy. The app goes back to owning the whole origin, and robots.txt
+#      opens to search engines by itself because deckmycar.com is the one
+#      host it treats as the live shop.

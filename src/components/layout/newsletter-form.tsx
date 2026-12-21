@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocale } from "../providers";
 import { CheckIcon, MailIcon } from "../ui/icons";
 import { cx } from "../ui/primitives";
+import { appPath } from "@/lib/base-path";
 
 type State = "idle" | "sending" | "done" | "error";
 
@@ -27,7 +28,7 @@ export function NewsletterForm({ variant = "panel" }: { variant?: "panel" | "inl
     setState("sending");
     setMessage("");
     try {
-      const res = await fetch("/api/newsletter", {
+      const res = await fetch(appPath("/api/newsletter"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: trimmed, locale }),

@@ -16,6 +16,7 @@ import {
 import { STOCK_LABEL } from "@/components/admin/order-meta";
 import { buttonClass, cx } from "@/components/ui/primitives";
 import type { StockStatus } from "@/lib/types";
+import { appPath } from "@/lib/base-path";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +69,7 @@ export default async function AdminProductsPage({
       />
 
       <div className="mb-5 space-y-3">
-        <form action="/admin/products" className="flex gap-2">
+        <form action={appPath("/admin/products")} className="flex gap-2">
           {categoryParam ? (
             <input type="hidden" name="category" value={categoryParam} />
           ) : null}

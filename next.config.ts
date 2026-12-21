@@ -5,6 +5,12 @@ const nextConfig: NextConfig = {
   // lockfile in the user's home directory.
   turbopack: { root: import.meta.dirname },
 
+  // Serve the app from a sub-path when NEXT_PUBLIC_BASE_PATH is set, e.g.
+  // "/deckmycar" behind another site. Next inlines this at build time, so
+  // the variable has to be present in the build environment, not only at
+  // runtime. Unset means the app owns the whole origin.
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH || undefined,
+
   experimental: {
     serverActions: {
       // The product importer posts a whole CSV or JSON file through a server

@@ -9,6 +9,7 @@ import { formatDate, money } from "@/lib/format";
 import { listRememberedOrders, noRememberedOrders } from "@/lib/order-history";
 import { subscribeStore } from "@/lib/client-store";
 import type { Order } from "@/lib/types";
+import { appPath } from "@/lib/base-path";
 
 /* Stable empty value: a new [] each render would defeat memoisation. */
 const NO_SUMMARIES: Summary[] = [];
@@ -43,7 +44,7 @@ export default function OrdersPage() {
       const results = await Promise.all(
         remembered.map(async (r) => {
           try {
-            const res = await fetch(`/api/orders/${r.id}`, { signal: controller.signal });
+            const res = await fetch(appPath(`/api/orders/${r.id}`), { signal: controller.signal });
             if (!res.ok) return null;
             const body = (await res.json()) as { order: Order };
             return {

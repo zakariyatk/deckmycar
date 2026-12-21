@@ -14,6 +14,7 @@ import {
   TruckIcon,
   UsersIcon,
 } from "@/components/ui/icons";
+import { appPath } from "@/lib/base-path";
 
 const LINKS = [
   { href: "/admin", label: "Dashboard", icon: ChartIcon, exact: true },
@@ -76,7 +77,7 @@ export function AdminSidebar() {
           >
             View storefront →
           </Link>
-          <form action="/api/admin/logout" method="post">
+          <form action={appPath("/api/admin/logout")} method="post">
             <button
               type="submit"
               className="text-[12px] text-faint underline-offset-4 hover:text-bad hover:underline"
@@ -118,7 +119,7 @@ export function AdminMobileBar() {
             <Link href="/" className="text-[12px] text-faint hover:text-gold">
               View storefront →
             </Link>
-            <form action="/api/admin/logout" method="post">
+            <form action={appPath("/api/admin/logout")} method="post">
               <button type="submit" className="text-[12px] text-faint hover:text-bad">
                 Sign out
               </button>

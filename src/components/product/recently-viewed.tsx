@@ -5,6 +5,7 @@ import type { PublicProduct, RatingSummary } from "@/lib/types";
 import { useLocale, useStore } from "../providers";
 import { ProductCarousel } from "./product-carousel";
 import { SectionHeading } from "../ui/primitives";
+import { appPath } from "@/lib/base-path";
 
 /* Stable empty values: a new [] each render would defeat memoisation. */
 const NO_PRODUCTS: PublicProduct[] = [];
@@ -36,7 +37,7 @@ export function RecentlyViewed({ excludeId }: { excludeId?: string }) {
     const controller = new AbortController();
     (async () => {
       try {
-        const res = await fetch(`/api/products?ids=${encodeURIComponent(key)}`, {
+        const res = await fetch(appPath(`/api/products?ids=${encodeURIComponent(key)}`), {
           signal: controller.signal,
         });
         if (!res.ok) return;
