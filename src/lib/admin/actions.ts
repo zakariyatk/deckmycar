@@ -1,0 +1,592 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireAdmin } from "./session";
+import { invalidateOverrides } from "../catalog-store";
+import { internalProductById, internalProducts } from "../catalog";
+import { buildImportPlan, type ExistingCatalogue } from "../import/products";
+import { serialisePlan, type ImportFormState } from "../import/plan";
+import {
+  appendOrderTimeline,
+  clearProductOverride,
+  deleteDiscount,
+  deleteImportedProduct,
+  listDiscounts,
+  removeSubscriber,
+  saveBanner,
+  readSettings,
+  saveDiscount,
+  saveImportedProducts,
+  saveProductOverride,
+  updateOrder,
+  writeSettings,
+} from "../db";
+import type {
+  DiscountCode,
+  DiscountKind,
+  FulfilmentStatus,
+  OrderStatus,
+  PaymentStatus,
+  PromoBanner,
+  StockStatus,
+  StoreSettings,
+} from "../types";
+import { normaliseQatarMobile } from "../format";
+
+/* =========================================================================
+   Admin server actions
+   -------------------------------------------------------------------------
+   Every action re-checks the session before touching the store, and every
+   one validates its own input rather than trusting the form. They redirect
+   back with ?ok= or ?err= so a result survives the navigation without any
+   client-side state.
+   ========================================================================= */
+
+const ORDER_STATUSES: OrderStatus[] = [
+  "placed",
+  "confirmed",
+  "processing",
+  "shipped",
+  "out_for_delivery",
+  "delivered",
+  "cancelled",
+];
+
+const FULFILMENT_STATUSES: FulfilmentStatus[] = [
+  "not_ordered",
+  "ordered_from_supplier",
+  "supplier_shipped",
+  "received",
+  "dispatched",
+];
+
+const PAYMENT_STATUSES: PaymentStatus[] = ["pending", "paid", "failed", "refunded"];
+
+const STOCK_STATUSES: StockStatus[] = [
+  "in_stock",
+  "low_stock",
+  "out_of_stock",
+  "preorder",
+];
+
+function str(form: FormData, key: string): string {
+  return String(form.get(key) ?? "").trim();
+}
+
+function bool(form: FormData, key: string): boolean {
+  return form.get(key) === "on" || form.get(key) === "true";
+}
+
+/** Parses a money field. Returns null for blank, undefined for invalid. */
+function money(form: FormData, key: string): number | null | undefined {
+  const raw = str(form, key);
+  if (raw === "") return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return undefined;
+  return Math.round(n * 100) / 100;
+}
+
+function back(path: string, ok?: string, err?: string): never {
+  const qs = ok
+    ? `?ok=${encodeURIComponent(ok)}`
+    : err
+      ? `?err=${encodeURIComponent(err)}`
+      : "";
+  redirect(`${path}${qs}`);
+}
+
+/* --- Orders -------------------------------------------------------------- */
+
+export async function updateOrderAction(formData: FormData) {
+  await requireAdmin();
+
+  const id = str(formData, "id");
+  const to = `/admin/orders/${id}`;
+
+  const status = str(formData, "status") as OrderStatus;
+  const fulfilment = str(formData, "fulfilment") as FulfilmentStatus;
+  const paymentStatus = str(formData, "paymentStatus") as PaymentStatus;
+  const trackingRef = str(formData, "trackingRef");
+  const notes = str(formData, "notes");
+  const timelineNote = str(formData, "timelineNote");
+
+  if (!ORDER_STATUSES.includes(status)) back(to, undefined, "Unknown order status.");
+  if (!FULFILMENT_STATUSES.includes(fulfilment)) {
+    back(to, undefined, "Unknown fulfilment status.");
+  }
+  if (!PAYMENT_STATUSES.includes(paymentStatus)) {
+    back(to, undefined, "Unknown payment status.");
+  }
+
+  const existing = await updateOrder(id, {
+    fulfilment,
+    paymentStatus,
+    trackingRef: trackingRef || null,
+    notes: notes || null,
+  });
+  if (!existing) back("/admin/orders", undefined, "That order no longer exists.");
+
+  // The timeline is append-only, so a status change is recorded as an event
+  // rather than overwriting the history.
+  if (existing.status !== status || timelineNote) {
+    await appendOrderTimeline(id, status, timelineNote || null);
+  }
+
+  revalidatePath("/admin/orders");
+  revalidatePath(to);
+  back(to, "Order updated.");
+}
+
+/* --- Products ------------------------------------------------------------ */
+
+export async function saveProductAction(formData: FormData) {
+  await requireAdmin();
+
+  const id = str(formData, "id");
+  const to = `/admin/products/${id}`;
+
+  const product = internalProductById(id);
+  if (!product) back("/admin/products", undefined, "That product no longer exists.");
+
+  const price = money(formData, "price");
+  if (price === undefined || price === null || price <= 0) {
+    back(to, undefined, "Enter a selling price greater than zero.");
+  }
+
+  const compareAtPrice = money(formData, "compareAtPrice");
+  if (compareAtPrice === undefined) {
+    back(to, undefined, "The was-price must be a number, or blank.");
+  }
+  // A "was" price below the selling price would show a negative discount and
+  // is almost always a typo; one equal to it shows a 0% badge. Reject both.
+  if (compareAtPrice !== null && compareAtPrice <= price) {
+    back(
+      to,
+      undefined,
+      "The was-price must be higher than the selling price, or blank. Only set it if the product genuinely sold at that price.",
+    );
+  }
+
+  const stock = str(formData, "stock") as StockStatus;
+  if (!STOCK_STATUSES.includes(stock)) back(to, undefined, "Unknown stock status.");
+
+  const name = str(formData, "name");
+  if (!name) back(to, undefined, "The product needs a name.");
+
+  await saveProductOverride(id, {
+    name,
+    price,
+    compareAtPrice,
+    stock,
+    shortDescription: str(formData, "shortDescription") || undefined,
+    description: str(formData, "description") || undefined,
+    featured: bool(formData, "featured"),
+    bestSeller: bool(formData, "bestSeller"),
+  });
+  invalidateOverrides();
+
+  revalidatePath("/", "layout");
+  back(to, "Product saved. The storefront is updated.");
+}
+
+export async function resetProductAction(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData, "id");
+  await clearProductOverride(id);
+  invalidateOverrides();
+  revalidatePath("/", "layout");
+  back(`/admin/products/${id}`, "Reverted to the seeded values.");
+}
+
+export async function toggleProductFlagAction(formData: FormData) {
+  await requireAdmin();
+
+  const id = str(formData, "id");
+  const flag = str(formData, "flag");
+  if (flag !== "featured" && flag !== "bestSeller") {
+    back("/admin/products", undefined, "Unknown flag.");
+  }
+
+  const product = internalProductById(id);
+  if (!product) back("/admin/products", undefined, "That product no longer exists.");
+
+  await saveProductOverride(id, { [flag]: !product[flag] });
+  invalidateOverrides();
+  revalidatePath("/", "layout");
+  back("/admin/products", "Updated.");
+}
+
+/* --- Discounts ----------------------------------------------------------- */
+
+export async function saveDiscountAction(formData: FormData) {
+  await requireAdmin();
+  const to = "/admin/marketing";
+
+  const code = str(formData, "code").toUpperCase().replace(/\s+/g, "");
+  if (!/^[A-Z0-9-]{3,24}$/.test(code)) {
+    back(to, undefined, "Codes are 3–24 characters: letters, numbers and hyphens.");
+  }
+
+  const kind = str(formData, "kind") as DiscountKind;
+  if (!["percent", "fixed", "free_delivery"].includes(kind)) {
+    back(to, undefined, "Unknown discount type.");
+  }
+
+  const value = Number(str(formData, "value") || "0");
+  if (!Number.isFinite(value) || value < 0) {
+    back(to, undefined, "The value must be a positive number.");
+  }
+  if (kind === "percent" && (value <= 0 || value > 90)) {
+    back(to, undefined, "A percentage discount must be between 1 and 90.");
+  }
+  if (kind === "fixed" && value <= 0) {
+    back(to, undefined, "A fixed discount must be greater than zero.");
+  }
+
+  const minSubtotal = Number(str(formData, "minSubtotal") || "0");
+  if (!Number.isFinite(minSubtotal) || minSubtotal < 0) {
+    back(to, undefined, "The minimum spend must be zero or more.");
+  }
+
+  const expiresRaw = str(formData, "expiresAt");
+  let expiresAt: string | null = null;
+  if (expiresRaw) {
+    const parsed = Date.parse(`${expiresRaw}T23:59:59Z`);
+    if (!Number.isFinite(parsed)) back(to, undefined, "That expiry date is not valid.");
+    expiresAt = new Date(parsed).toISOString();
+  }
+
+  const limitRaw = str(formData, "usageLimit");
+  let usageLimit: number | null = null;
+  if (limitRaw) {
+    const n = Number(limitRaw);
+    if (!Number.isFinite(n) || n < 1) {
+      back(to, undefined, "The usage limit must be 1 or more, or blank for unlimited.");
+    }
+    usageLimit = Math.floor(n);
+  }
+
+  // Keep the existing redemption count when editing, so a code can't have
+  // its usage limit reset by accident.
+  const existing = (await listDiscounts()).find(
+    (d) => d.code.toLowerCase() === code.toLowerCase(),
+  );
+
+  const discount: DiscountCode = {
+    code,
+    kind,
+    value: kind === "free_delivery" ? 0 : value,
+    minSubtotal,
+    expiresAt,
+    usageLimit,
+    timesUsed: existing?.timesUsed ?? 0,
+    active: bool(formData, "active"),
+  };
+
+  await saveDiscount(discount);
+  revalidatePath(to);
+  back(to, `Code ${code} saved.`);
+}
+
+export async function deleteDiscountAction(formData: FormData) {
+  await requireAdmin();
+  const code = str(formData, "code");
+  await deleteDiscount(code);
+  revalidatePath("/admin/marketing");
+  back("/admin/marketing", `Code ${code} deleted.`);
+}
+
+/* --- Banners ------------------------------------------------------------- */
+
+export async function saveBannerAction(formData: FormData) {
+  await requireAdmin();
+  const to = "/admin/marketing";
+
+  const headline = str(formData, "headline");
+  if (!headline) back(to, undefined, "The banner needs a headline.");
+
+  const ctaHref = str(formData, "ctaHref") || "/shop";
+  // Internal paths only: an admin banner should not be able to point the
+  // storefront's main call to action at another site.
+  if (!ctaHref.startsWith("/") || ctaHref.startsWith("//")) {
+    back(to, undefined, "The link must be a path on this site, such as /shop.");
+  }
+
+  const banner: PromoBanner = {
+    id: str(formData, "id") || crypto.randomUUID(),
+    headline,
+    subhead: str(formData, "subhead"),
+    ctaLabel: str(formData, "ctaLabel") || "Shop now",
+    ctaHref,
+    active: bool(formData, "active"),
+  };
+
+  await saveBanner(banner);
+  revalidatePath("/", "layout");
+  back(to, "Banner saved.");
+}
+
+/* --- Newsletter ---------------------------------------------------------- */
+
+export async function removeSubscriberAction(formData: FormData) {
+  await requireAdmin();
+  const email = str(formData, "email");
+  await removeSubscriber(email);
+  revalidatePath("/admin/marketing");
+  back("/admin/marketing", "Subscriber removed.");
+}
+
+/* --- Settings ------------------------------------------------------------ */
+
+export async function saveSettingsAction(formData: FormData) {
+  await requireAdmin();
+  const to = "/admin/settings";
+
+  const businessName = str(formData, "businessName");
+  if (!businessName) back(to, undefined, "The business needs a name.");
+
+  const supportEmail = str(formData, "supportEmail");
+  if (supportEmail && !/^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(supportEmail)) {
+    back(to, undefined, "That support email is not a valid address.");
+  }
+
+  // Stored as digits only, international format, so wa.me links work.
+  const whatsappRaw = str(formData, "whatsappNumber").replace(/[^\d]/g, "");
+  let whatsappNumber = "";
+  if (whatsappRaw) {
+    const local = normaliseQatarMobile(whatsappRaw.replace(/^974/, ""));
+    if (local) {
+      whatsappNumber = `974${local}`;
+    } else if (whatsappRaw.length >= 8 && whatsappRaw.length <= 15) {
+      // Allow a non-Qatari business number rather than silently dropping it.
+      whatsappNumber = whatsappRaw;
+    } else {
+      back(to, undefined, "That WhatsApp number does not look right.");
+    }
+  }
+
+  const codFee = money(formData, "codFee");
+  if (codFee === undefined || codFee === null) {
+    back(to, undefined, "The COD fee must be a number (use 0 for none).");
+  }
+
+  const thresholdRaw = str(formData, "freeDeliveryThreshold");
+  let freeDeliveryThreshold: number | null = null;
+  if (thresholdRaw) {
+    const n = Number(thresholdRaw);
+    if (!Number.isFinite(n) || n <= 0) {
+      back(to, undefined, "The free-delivery threshold must be above zero, or blank.");
+    }
+    freeDeliveryThreshold = Math.round(n * 100) / 100;
+  }
+
+  const taxEnabled = bool(formData, "taxEnabled");
+  const taxRate = Number(str(formData, "taxRate") || "0");
+  if (taxEnabled && (!Number.isFinite(taxRate) || taxRate <= 0 || taxRate > 50)) {
+    back(to, undefined, "Enter a tax rate between 0 and 50 percent, or switch tax off.");
+  }
+
+  const patch: Partial<StoreSettings> = {
+    businessName,
+    legalName: str(formData, "legalName") || null,
+    supportEmail,
+    whatsappNumber,
+    instagramHandle: str(formData, "instagramHandle").replace(/^@/, ""),
+    tiktokHandle: str(formData, "tiktokHandle").replace(/^@/, ""),
+    codEnabled: bool(formData, "codEnabled"),
+    codFee,
+    freeDeliveryThreshold,
+    taxEnabled,
+    taxRate: taxEnabled ? taxRate : 0,
+    taxLabel: str(formData, "taxLabel") || "VAT",
+    demoCatalogue: bool(formData, "demoCatalogue"),
+    announcements: str(formData, "announcements")
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 6),
+    announcementsAr: str(formData, "announcementsAr")
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 6),
+  };
+
+  await writeSettings(patch);
+  revalidatePath("/", "layout");
+  back(to, "Settings saved.");
+}
+
+export async function saveDeliveryZonesAction(formData: FormData) {
+  await requireAdmin();
+  const to = "/admin/settings";
+
+  const ids = formData.getAll("zoneId").map(String);
+  const zones = ids.map((id, i) => ({
+    id,
+    name: String(formData.getAll("zoneName")[i] ?? "").trim(),
+    nameAr: String(formData.getAll("zoneNameAr")[i] ?? "").trim(),
+    feeQar: Number(formData.getAll("zoneFee")[i] ?? 0),
+    etaDays: String(formData.getAll("zoneEta")[i] ?? "").trim(),
+  }));
+
+  for (const z of zones) {
+    if (!z.name) back(to, undefined, "Every delivery zone needs a name.");
+    if (!Number.isFinite(z.feeQar) || z.feeQar < 0) {
+      back(to, undefined, `The fee for "${z.name}" must be zero or more.`);
+    }
+    if (!z.etaDays) {
+      back(
+        to,
+        undefined,
+        `Give "${z.name}" a delivery window. Only promise what the courier can actually meet.`,
+      );
+    }
+  }
+
+  await writeSettings({ deliveryZones: zones });
+  revalidatePath("/", "layout");
+  back(to, "Delivery zones saved.");
+}
+
+/* --- Product import ------------------------------------------------------ */
+
+/**
+ * Slugs and ids already taken, and whether each belongs to seeded sample
+ * data. An import may replace a product it previously imported, but never
+ * silently collide with a sample.
+ */
+function existingCatalogue(): ExistingCatalogue {
+  const slugs = new Map<string, { id: string; isDemo: boolean }>();
+  const ids = new Map<string, { slug: string; isDemo: boolean }>();
+  for (const product of internalProducts()) {
+    slugs.set(product.slug, { id: product.id, isDemo: product.isDemo });
+    ids.set(product.id, { slug: product.slug, isDemo: product.isDemo });
+  }
+  return { slugs, ids };
+}
+
+/** Reads the pasted text or the uploaded file, whichever the admin used. */
+async function importDocument(formData: FormData): Promise<string> {
+  const file = formData.get("file");
+  if (file instanceof File && file.size > 0) return (await file.text()).trim();
+  return str(formData, "pasted");
+}
+
+/**
+ * Validates an import and reports what it would do, without writing.
+ *
+ * The plan is rebuilt from the document on commit rather than trusted from
+ * the browser, so what is written is always what the server itself read.
+ */
+async function previewImport(formData: FormData): Promise<ImportFormState> {
+  const document = await importDocument(formData);
+  if (!document) {
+    return { phase: "idle", error: "Choose a file or paste your product data first." };
+  }
+
+  const settings = await readSettings();
+  const plan = buildImportPlan(document, existingCatalogue(), {
+    brand: settings.businessName,
+  });
+
+  return {
+    phase: "preview",
+    document,
+    plan: serialisePlan(plan),
+    error: plan.fatal,
+  };
+}
+
+/** Writes a validated import. Rows with errors are never written. */
+async function commitImport(formData: FormData): Promise<ImportFormState> {
+  const document = str(formData, "document");
+  if (!document) {
+    return { phase: "idle", error: "That import expired. Upload the file again." };
+  }
+
+  const mode = str(formData, "mode") === "replace" ? "replace" : "merge";
+  const removeSamples = bool(formData, "removeSamples");
+
+  const settings = await readSettings();
+  const plan = buildImportPlan(document, existingCatalogue(), {
+    brand: settings.businessName,
+  });
+
+  if (plan.fatal) return { phase: "idle", error: plan.fatal };
+  if (plan.errors.length > 0) {
+    const rejected = new Set(plan.errors.map((e) => e.row)).size;
+    return {
+      phase: "preview",
+      document,
+      plan: serialisePlan(plan),
+      error: `${rejected} row${rejected === 1 ? "" : "s"} still need fixing. Nothing was imported.`,
+    };
+  }
+  if (plan.prepared.length === 0) {
+    return { phase: "idle", error: "There was nothing to import." };
+  }
+
+  const outcome = await saveImportedProducts(
+    plan.prepared.map((p) => p.product),
+    mode,
+  );
+
+  if (removeSamples) await writeSettings({ showSampleProducts: false });
+
+  invalidateOverrides();
+  revalidatePath("/", "layout");
+
+  return {
+    phase: "done",
+    outcome: {
+      created: outcome.created,
+      updated: outcome.updated,
+      total: outcome.total,
+      samplesHidden: removeSamples,
+      warnings: plan.warnings.length,
+    },
+  };
+}
+
+/**
+ * One entry point for the import screen: "preview" validates and reports,
+ * "commit" writes. Both re-read the document server-side, so the browser
+ * never decides what gets stored.
+ */
+export async function importProductsAction(
+  _state: ImportFormState,
+  formData: FormData,
+): Promise<ImportFormState> {
+  await requireAdmin();
+  return str(formData, "intent") === "commit"
+    ? commitImport(formData)
+    : previewImport(formData);
+}
+
+/** Removes a single imported product. Sample products are not deletable. */
+export async function deleteImportedProductAction(formData: FormData) {
+  await requireAdmin();
+  const id = str(formData, "id");
+  const removed = id ? await deleteImportedProduct(id) : false;
+  invalidateOverrides();
+  revalidatePath("/", "layout");
+  if (!removed) {
+    back("/admin/products", undefined, "That product is seeded sample data, not an imported one. Hide the samples from the import screen instead.");
+  }
+  back("/admin/products", "Product removed.");
+}
+
+/** Switches the seeded sample products back on or off. */
+export async function toggleSampleProductsAction(formData: FormData) {
+  await requireAdmin();
+  const show = bool(formData, "show");
+  await writeSettings({ showSampleProducts: show });
+  invalidateOverrides();
+  revalidatePath("/", "layout");
+  back(
+    "/admin/products/import",
+    show ? "Sample products are back in the catalogue." : "Sample products are hidden.",
+  );
+}

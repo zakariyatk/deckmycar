@@ -1,0 +1,6 @@
+# Never upload these, whatever .gitignore says at the time.
+.env
+.env*.local
+data/runtime
+.next
+node_modules

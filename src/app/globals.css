@@ -1,0 +1,231 @@
+@import "tailwindcss";
+
+/* =========================================================================
+   DeckMyCar design system
+   Premium automotive technology aesthetic.
+   ========================================================================= */
+
+@theme {
+  /* --- Brand surfaces --- */
+  --color-ink: #090b10;
+  --color-ink-2: #11151d;
+  --color-card: #171d27;
+  --color-card-2: #1d2531;
+  --color-line: #242c3a;
+  --color-line-2: #30394a;
+
+  /* --- Type --- */
+  --color-fg: #ffffff;
+  --color-muted: #a6acb8;
+  --color-faint: #6f7786;
+
+  /* --- Accent --- */
+  --color-gold: #d9a441;
+  --color-gold-bright: #e9bc63;
+  --color-gold-dim: #a97f31;
+
+  /* --- Status --- */
+  --color-ok: #3fbf7f;
+  --color-warn: #e0a64a;
+  --color-bad: #e2604f;
+  --color-info: #5aa9e6;
+
+  /* --- Fonts --- */
+  --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: var(--font-arabic), "Segoe UI", Tahoma, sans-serif;
+
+  /* --- Radii --- */
+  --radius-card: 14px;
+  --radius-pill: 999px;
+
+  /* --- Easing --- */
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* =========================================================================
+   Base
+   ========================================================================= */
+
+* {
+  border-color: var(--color-line);
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background-color: var(--color-ink);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Arabic uses a typeface with proper Arabic coverage. */
+html[lang="ar"] body {
+  font-family: var(--font-arabic);
+  letter-spacing: 0;
+}
+
+h1, h2, h3, h4, h5 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+html[lang="ar"] h1,
+html[lang="ar"] h2,
+html[lang="ar"] h3,
+html[lang="ar"] h4,
+html[lang="ar"] h5 {
+  font-family: var(--font-arabic);
+  letter-spacing: 0;
+}
+
+p { text-wrap: pretty; }
+
+::selection {
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--color-ink); }
+::-webkit-scrollbar-thumb {
+  background: var(--color-line-2);
+  border-radius: 999px;
+  border: 2px solid var(--color-ink);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--color-faint); }
+
+/* =========================================================================
+   Utilities
+   ========================================================================= */
+
+@utility eyebrow {
+  font-family: var(--font-display);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
+@utility shell {
+  width: 100%;
+  margin-inline: auto;
+  max-width: 1400px;
+  padding-inline: 1.25rem;
+}
+@media (min-width: 768px) { .shell { padding-inline: 2rem; } }
+@media (min-width: 1280px) { .shell { padding-inline: 3rem; } }
+
+/* Hairline top border used across premium cards */
+@utility card-sheen {
+  position: relative;
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Hide number input spinners in quantity fields */
+@utility no-spinner {
+  -moz-appearance: textfield;
+}
+.no-spinner::-webkit-outer-spin-button,
+.no-spinner::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* =========================================================================
+   Motion — restrained, purposeful only
+   ========================================================================= */
+
+@keyframes dmc-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes dmc-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes dmc-marquee-in {
+  0%   { opacity: 0; transform: translateY(8px); }
+  12%  { opacity: 1; transform: translateY(0); }
+  88%  { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-8px); }
+}
+@keyframes dmc-sweep {
+  from { transform: translateX(-120%); }
+  to   { transform: translateX(220%); }
+}
+@keyframes dmc-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes dmc-pulse-soft {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+.animate-fade-up { animation: dmc-fade-up 0.7s var(--ease-out-soft) both; }
+.animate-fade-in { animation: dmc-fade 0.5s var(--ease-out-soft) both; }
+.animate-spin-slow { animation: dmc-spin 1s linear infinite; }
+.animate-pulse-soft { animation: dmc-pulse-soft 1.6s ease-in-out infinite; }
+
+/* Skeleton shimmer for loading states */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-card);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.05),
+    transparent
+  );
+  animation: dmc-sweep 1.4s var(--ease-in-out-soft) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* =========================================================================
+   Logical-property helpers so one layout serves both LTR and RTL
+   ========================================================================= */
+
+[dir="rtl"] .flip-x { transform: scaleX(-1); }

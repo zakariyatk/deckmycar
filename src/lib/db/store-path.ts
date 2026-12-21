@@ -1,0 +1,77 @@
+import "server-only";
+
+import { accessSync, constants, mkdirSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+/* =========================================================================
+   Where the local JSON store lives
+   -------------------------------------------------------------------------
+   In development that is ./data/runtime, which is gitignored and survives
+   restarts.
+
+   On a serverless host (Vercel, Lambda and friends) the deployment is
+   read-only apart from the system temp directory, so writing there would
+   throw EROFS and a customer would hit a 500 at checkout. Rather than fail,
+   the store falls back to the temp directory — but that copy is per-instance
+   and disappears when the instance is recycled, which is not somewhere real
+   orders can live.
+
+   So the fallback is not silent. `storageIsEphemeral()` is true whenever it
+   is in use, the admin dashboard says so in plain words, and docs/SETUP.md
+   lists moving to Supabase as a launch requirement. The point is that the
+   site stays usable as a demo without ever pretending the data is safe.
+   ========================================================================= */
+
+export interface StoreLocation {
+  root: string;
+  file: string;
+  /** True when writes go to temp storage that will not survive. */
+  ephemeral: boolean;
+}
+
+/** DMC_STORE_DIR overrides the location, e.g. a mounted volume. */
+const CONFIGURED_ROOT = process.env.DMC_STORE_DIR?.trim();
+const PROJECT_ROOT = CONFIGURED_ROOT
+  ? path.resolve(CONFIGURED_ROOT)
+  : path.join(process.cwd(), "data", "runtime");
+const TEMP_ROOT = path.join(os.tmpdir(), "deckmycar-store");
+
+let resolved: StoreLocation | null = null;
+
+export function storeLocation(): StoreLocation {
+  if (resolved) return resolved;
+
+  try {
+    mkdirSync(PROJECT_ROOT, { recursive: true });
+    accessSync(PROJECT_ROOT, constants.W_OK);
+    resolved = {
+      root: PROJECT_ROOT,
+      file: path.join(PROJECT_ROOT, "store.json"),
+      ephemeral: false,
+    };
+  } catch {
+    try {
+      mkdirSync(TEMP_ROOT, { recursive: true });
+    } catch {
+      // Even temp is unavailable; reads still work from the seeded defaults
+      // and writes will surface their own error.
+    }
+    resolved = {
+      root: TEMP_ROOT,
+      file: path.join(TEMP_ROOT, "store.json"),
+      ephemeral: true,
+    };
+  }
+
+  return resolved;
+}
+
+/**
+ * True when the store is running on throwaway storage: anything saved —
+ * orders, admin edits, imported products — is lost when the instance is
+ * recycled, and two requests may be served by instances that disagree.
+ */
+export function storageIsEphemeral(): boolean {
+  return storeLocation().ephemeral;
+}
