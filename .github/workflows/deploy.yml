@@ -1,0 +1,111 @@
+name: Deploy to Vercel
+
+# Deploys production on every push to main.
+#
+# This route is used instead of Vercel's own Git integration because that
+# needs a GitHub login connection on the Vercel account. Here the only link
+# between the two is a Vercel token held as a GitHub secret.
+#
+# Required repository secrets:
+#   VERCEL_TOKEN       created at https://vercel.com/account/tokens
+#   VERCEL_ORG_ID      from .vercel/project.json (orgId)
+#   VERCEL_PROJECT_ID  from .vercel/project.json (projectId)
+
+on:
+  push:
+    branches: [main]
+  # Lets you re-run a deploy from the Actions tab without pushing.
+  workflow_dispatch:
+
+# A newer push makes an in-flight deploy pointless, but never cancel one
+# that is already mid-upload: let it finish rather than leave a half-made
+# deployment behind.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Fails with something readable, rather than letting the Vercel CLI
+      # error out further down with a less obvious message.
+      - name: Check the Vercel token is present
+        run: |
+          if [ -z "${{ secrets.VERCEL_TOKEN }}" ]; then
+            echo "::error::The VERCEL_TOKEN secret is not set. Create a token at https://vercel.com/account/tokens, then run: gh secret set VERCEL_TOKEN --repo zakariyatk/deckmycar"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Checks run before the deploy, so a broken commit never reaches the
+      # live site. They are the same two commands used locally.
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Pull project settings
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+      - name: Build
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+      - name: Deploy
+        id: deploy
+        run: |
+          url="$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed: $url"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+      # Proves the deployment actually serves, rather than trusting that the
+      # upload reported success.
+      - name: Check the site responds
+        run: |
+          for attempt in 1 2 3 4 5; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' https://deckmycar.vercel.app/)"
+            if [ "$code" = "200" ]; then
+              echo "Homepage returned 200."
+              exit 0
+            fi
+            echo "Attempt $attempt: got $code, retrying in 5s."
+            sleep 5
+          done
+          echo "::error::The homepage did not return 200 after the deploy."
+          exit 1
+
+      - name: Summary
+        run: |
+          {
+            echo "### Deployed"
+            echo ""
+            echo "- Production: https://deckmycar.vercel.app"
+            echo "- This deployment: ${{ steps.deploy.outputs.url }}"
+          } >> "$GITHUB_STEP_SUMMARY"
