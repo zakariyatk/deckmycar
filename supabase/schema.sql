@@ -38,7 +38,12 @@ create type stock_status as enum ('in_stock', 'low_stock', 'out_of_stock', 'preo
 create type fitment_kind as enum ('universal', 'vehicle_specific', 'unspecified');
 
 create table if not exists public.products (
-  id                 uuid primary key default gen_random_uuid(),
+  -- Text, not uuid, on purpose. A product's id in this catalogue is a
+  -- meaningful string that already exists elsewhere: "dmc-0001" for a
+  -- seeded product, "imp-<slug>" for an imported one. Those ids are
+  -- written into orders placed before the move and into the importer's
+  -- update-by-id. Reassigning them at migration time would orphan both.
+  id                 text primary key,
   slug               text unique not null,
   name               text not null,
   name_ar            text,
@@ -56,6 +61,8 @@ create table if not exists public.products (
   fitment_note       text,
   fitment_vehicles   jsonb not null default '[]'::jsonb,
   images             jsonb not null default '[]'::jsonb,
+  -- One .mp4 or .webm, shown first in the gallery. Null for most products.
+  video              text,
   stock              stock_status not null default 'in_stock',
   featured           boolean not null default false,
   best_seller        boolean not null default false,
@@ -76,7 +83,7 @@ create index if not exists products_search_idx on public.products
 -- Supplier data — PRIVATE. No anon grant, ever.
 -- ---------------------------------------------------------------------------
 create table if not exists public.product_suppliers (
-  product_id      uuid primary key references public.products (id) on delete cascade,
+  product_id      text primary key references public.products (id) on delete cascade,
   supplier_name   text not null,
   supplier_sku    text not null,
   supplier_url    text,
@@ -99,6 +106,12 @@ select
        else null end                                  as margin_percent
 from public.products p
 join public.product_suppliers s on s.product_id = p.id;
+
+-- Without this the view runs with its creator's rights, and the anon role
+-- can read supplier cost straight through it, past the deliberate absence
+-- of a policy on product_suppliers. Verified: as anon, both the table and
+-- this view return zero rows.
+alter view public.product_margins set (security_invoker = on);
 
 -- ---------------------------------------------------------------------------
 -- Customers
@@ -146,6 +159,10 @@ create table if not exists public.orders (
   discount_code   text,
   tracking_ref    text,
   notes           text,
+  -- The order placed with the supplier to fulfil this one: their order id,
+  -- status, what it costs us and which lines were not sent. Admin-only,
+  -- like every other supplier field.
+  supplier_order  jsonb,
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
 );
@@ -156,7 +173,7 @@ create index if not exists orders_status_idx on public.orders (status);
 create table if not exists public.order_lines (
   id            uuid primary key default gen_random_uuid(),
   order_id      uuid not null references public.orders (id) on delete cascade,
-  product_id    uuid references public.products (id) on delete set null,
+  product_id    text references public.products (id) on delete set null,
   name          text not null,
   slug          text not null,
   unit_price_qar numeric(10, 2) not null,
@@ -179,7 +196,7 @@ create table if not exists public.order_events (
 -- ---------------------------------------------------------------------------
 create table if not exists public.reviews (
   id          uuid primary key default gen_random_uuid(),
-  product_id  uuid not null references public.products (id) on delete cascade,
+  product_id  text not null references public.products (id) on delete cascade,
   order_id    uuid references public.orders (id) on delete set null,
   author_name text not null,
   rating      int not null check (rating between 1 and 5),
@@ -236,6 +253,20 @@ create table if not exists public.store_settings (
 );
 
 -- ---------------------------------------------------------------------------
+-- Supplier credentials
+--
+-- CJ's access tokens last 180 days and their token endpoint allows one call
+-- per second, so they are stored rather than re-fetched. No policy grants
+-- any role access to this table: it is reachable only with the service role
+-- key, which lives on the server and never reaches a browser.
+-- ---------------------------------------------------------------------------
+create table if not exists public.supplier_credentials (
+  supplier   text primary key,
+  data       jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------------
 -- Admin roles
 -- ---------------------------------------------------------------------------
 create table if not exists public.admin_users (
@@ -280,6 +311,9 @@ begin
 end;
 $$;
 
+-- A trigger function has no business being callable over the REST API.
+revoke all on function public.recount_units_sold() from public, anon, authenticated;
+
 drop trigger if exists orders_recount_units on public.orders;
 create trigger orders_recount_units
 after update of status on public.orders
@@ -302,6 +336,7 @@ alter table public.newsletter_subscribers enable row level security;
 alter table public.promo_banners         enable row level security;
 alter table public.store_settings        enable row level security;
 alter table public.admin_users           enable row level security;
+alter table public.supplier_credentials  enable row level security;
 
 -- Public read of the catalogue.
 create policy "categories readable" on public.categories
@@ -392,7 +427,7 @@ create policy "anyone may subscribe" on public.newsletter_subscribers
 -- ---------------------------------------------------------------------------
 create or replace function public.place_order(
   p_address   jsonb,
-  p_lines     jsonb,   -- [{ "product_id": uuid, "quantity": int }]
+  p_lines     jsonb,   -- [{ "product_id": text, "quantity": int }]
   p_payment   payment_method,
   p_discount  text default null
 )
@@ -422,7 +457,7 @@ begin
   for v_line in select * from jsonb_array_elements(p_lines)
   loop
     select * into v_product from public.products
-      where id = (v_line ->> 'product_id')::uuid and published;
+      where id = (v_line ->> 'product_id') and published;
     if not found then
       raise exception 'Product % is not available', v_line ->> 'product_id';
     end if;
@@ -432,14 +467,16 @@ begin
 
     v_qty := greatest(1, least(99, (v_line ->> 'quantity')::int));
 
+    -- A scalar subquery, so a product with no supplier row simply gets a
+    -- null SKU. The previous right join could match the wrong supplier row
+    -- when a product had none of its own.
     insert into public.order_lines
       (order_id, product_id, name, slug, unit_price_qar, quantity, line_total_qar, supplier_sku)
-    select v_order.id, v_product.id, v_product.name, v_product.slug,
-           v_product.price_qar, v_qty, v_product.price_qar * v_qty, s.supplier_sku
-    from public.product_suppliers s
-    right join (select 1) t on true
-    where s.product_id = v_product.id or s.product_id is null
-    limit 1;
+    values (
+      v_order.id, v_product.id, v_product.name, v_product.slug,
+      v_product.price_qar, v_qty, v_product.price_qar * v_qty,
+      (select s.supplier_sku from public.product_suppliers s where s.product_id = v_product.id)
+    );
 
     v_subtotal := v_subtotal + (v_product.price_qar * v_qty);
   end loop;
