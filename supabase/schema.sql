@@ -501,5 +501,21 @@ begin
 end;
 $$;
 
+-- Counting a discount's use by reading then writing loses one of two
+-- orders that land together, and a usage_limit that undercounts is a
+-- limit that does not hold.
+create or replace function public.increment_discount_use(p_code text)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.discount_codes
+     set times_used = times_used + 1
+   where lower(code) = lower(p_code);
+$$;
+
+revoke all on function public.increment_discount_use(text) from public, anon, authenticated;
+
 revoke all on function public.place_order(jsonb, jsonb, payment_method, text) from public;
 grant execute on function public.place_order(jsonb, jsonb, payment_method, text) to anon, authenticated;

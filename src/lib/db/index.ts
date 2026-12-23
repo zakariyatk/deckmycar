@@ -12,7 +12,27 @@ import "server-only";
    and docs/SETUP.md for the switch-over steps.
    ========================================================================= */
 
-export * from "./local-store";
+/* -------------------------------------------------------------------------
+   Which store is in use
+   -------------------------------------------------------------------------
+   Both adapters present the same functions. The choice is made per call
+   rather than at import, so setting the environment variables and
+   restarting is all it takes to switch — and so a misconfiguration shows
+   up as "running on the JSON store" in the admin rather than as a crash.
+
+   Listed one by one on purpose. A wildcard re-export would have made it
+   impossible to see, from here, what the storage layer actually is.
+   ------------------------------------------------------------------------- */
+
+import * as localStore from "./local-store";
+import * as supabaseStore from "./supabase-store";
+
+export type {
+  CjStoredAuth,
+  ImportOutcome,
+  ProductOverride,
+} from "./local-store";
+
 import {
   storageInsideApp,
   storageIsEphemeral,
@@ -96,3 +116,67 @@ export function integrationStatuses(): IntegrationStatus[] {
     },
   ];
 }
+
+/** The adapter in force for this call. */
+function store() {
+  return isSupabaseConfigured() ? supabaseStore : localStore;
+}
+
+export const readSettings: typeof localStore.readSettings = (...args) =>
+  (store().readSettings as typeof localStore.readSettings)(...args);
+export const writeSettings: typeof localStore.writeSettings = (...args) =>
+  (store().writeSettings as typeof localStore.writeSettings)(...args);
+export const listOrders: typeof localStore.listOrders = (...args) =>
+  (store().listOrders as typeof localStore.listOrders)(...args);
+export const findOrderByReference: typeof localStore.findOrderByReference = (...args) =>
+  (store().findOrderByReference as typeof localStore.findOrderByReference)(...args);
+export const findOrderById: typeof localStore.findOrderById = (...args) =>
+  (store().findOrderById as typeof localStore.findOrderById)(...args);
+export const insertOrder: typeof localStore.insertOrder = (...args) =>
+  (store().insertOrder as typeof localStore.insertOrder)(...args);
+export const updateOrder: typeof localStore.updateOrder = (...args) =>
+  (store().updateOrder as typeof localStore.updateOrder)(...args);
+export const appendOrderTimeline: typeof localStore.appendOrderTimeline = (...args) =>
+  (store().appendOrderTimeline as typeof localStore.appendOrderTimeline)(...args);
+export const listCustomers: typeof localStore.listCustomers = (...args) =>
+  (store().listCustomers as typeof localStore.listCustomers)(...args);
+export const upsertCustomer: typeof localStore.upsertCustomer = (...args) =>
+  (store().upsertCustomer as typeof localStore.upsertCustomer)(...args);
+export const listDiscounts: typeof localStore.listDiscounts = (...args) =>
+  (store().listDiscounts as typeof localStore.listDiscounts)(...args);
+export const findDiscount: typeof localStore.findDiscount = (...args) =>
+  (store().findDiscount as typeof localStore.findDiscount)(...args);
+export const saveDiscount: typeof localStore.saveDiscount = (...args) =>
+  (store().saveDiscount as typeof localStore.saveDiscount)(...args);
+export const recordDiscountUse: typeof localStore.recordDiscountUse = (...args) =>
+  (store().recordDiscountUse as typeof localStore.recordDiscountUse)(...args);
+export const deleteDiscount: typeof localStore.deleteDiscount = (...args) =>
+  (store().deleteDiscount as typeof localStore.deleteDiscount)(...args);
+export const listImportedProducts: typeof localStore.listImportedProducts = (...args) =>
+  (store().listImportedProducts as typeof localStore.listImportedProducts)(...args);
+export const saveImportedProducts: typeof localStore.saveImportedProducts = (...args) =>
+  (store().saveImportedProducts as typeof localStore.saveImportedProducts)(...args);
+export const deleteImportedProduct: typeof localStore.deleteImportedProduct = (...args) =>
+  (store().deleteImportedProduct as typeof localStore.deleteImportedProduct)(...args);
+export const readCjAuth: typeof localStore.readCjAuth = (...args) =>
+  (store().readCjAuth as typeof localStore.readCjAuth)(...args);
+export const writeCjAuth: typeof localStore.writeCjAuth = (...args) =>
+  (store().writeCjAuth as typeof localStore.writeCjAuth)(...args);
+export const clearCjAuth: typeof localStore.clearCjAuth = (...args) =>
+  (store().clearCjAuth as typeof localStore.clearCjAuth)(...args);
+export const listSubscribers: typeof localStore.listSubscribers = (...args) =>
+  (store().listSubscribers as typeof localStore.listSubscribers)(...args);
+export const addSubscriber: typeof localStore.addSubscriber = (...args) =>
+  (store().addSubscriber as typeof localStore.addSubscriber)(...args);
+export const removeSubscriber: typeof localStore.removeSubscriber = (...args) =>
+  (store().removeSubscriber as typeof localStore.removeSubscriber)(...args);
+export const listBanners: typeof localStore.listBanners = (...args) =>
+  (store().listBanners as typeof localStore.listBanners)(...args);
+export const saveBanner: typeof localStore.saveBanner = (...args) =>
+  (store().saveBanner as typeof localStore.saveBanner)(...args);
+export const listProductOverrides: typeof localStore.listProductOverrides = (...args) =>
+  (store().listProductOverrides as typeof localStore.listProductOverrides)(...args);
+export const saveProductOverride: typeof localStore.saveProductOverride = (...args) =>
+  (store().saveProductOverride as typeof localStore.saveProductOverride)(...args);
+export const clearProductOverride: typeof localStore.clearProductOverride = (...args) =>
+  (store().clearProductOverride as typeof localStore.clearProductOverride)(...args);
