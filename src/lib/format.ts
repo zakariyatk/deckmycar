@@ -28,11 +28,26 @@ export function discountPercent(price: number, compareAt: number | null): number
   return Math.round(((compareAt - price) / compareAt) * 100);
 }
 
+/**
+ * Every date in this shop is shown in Qatar time.
+ *
+ * Without this, dates render in whatever zone the runtime happens to be
+ * in: UTC on the server, and the viewer's own zone in the browser. That
+ * made the admin show an order placed at 14:47 as 11:47, and it let a
+ * server-rendered date disagree with the same date re-rendered on the
+ * client.
+ *
+ * This is a Qatar-only shop — one currency, one country, one delivery
+ * network — so there is one correct zone rather than a preference.
+ */
+export const STORE_TIME_ZONE = "Asia/Qatar";
+
 export function formatDate(iso: string, locale: "en" | "ar" = "en"): string {
   return new Date(iso).toLocaleDateString(locale === "ar" ? "ar-QA" : "en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: STORE_TIME_ZONE,
   });
 }
 
@@ -43,6 +58,7 @@ export function formatDateTime(iso: string, locale: "en" | "ar" = "en"): string 
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: STORE_TIME_ZONE,
   });
 }
 

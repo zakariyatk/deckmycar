@@ -34,9 +34,16 @@ export interface StoreLocation {
  * Where the store goes, in order of preference.
  *
  * 1. DMC_STORE_DIR, if set. An explicit choice always wins.
- * 2. In production, the home directory. A git deploy replaces the
- *    application folder, so anything written inside it is lost — silently,
- *    which is the worst way to lose an order. Home survives.
+ * 2. In production, the home directory as the host reports it. A git
+ *    deploy replaces the application folder, so anything written inside it
+ *    is lost — silently, which is the worst way to lose an order.
+ *
+ *    Note that "home" is whatever the host sets. On Hostinger it is the
+ *    site's own folder, not the account root, so the store lands at
+ *    <domain>/.deckmycar/store. Deploys leave it alone, which is the point,
+ *    but deleting or recreating the website in the panel would take it
+ *    with them. Set DMC_STORE_DIR to an absolute path elsewhere if that
+ *    matters to you.
  * 3. In development, ./data/runtime, where it is easy to inspect and
  *    delete, and where no deploy is going to tread on it.
  *

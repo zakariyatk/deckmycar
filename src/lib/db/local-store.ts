@@ -134,6 +134,38 @@ async function load(): Promise<Shape> {
   return cache;
 }
 
+/** How many previous versions of the store to keep beside it. */
+const BACKUP_COPIES = 10;
+
+/**
+ * Keeps a handful of previous versions of the store file.
+ *
+ * Everything the shop knows — orders, customers, imported products — is in
+ * one JSON file with no database behind it. A bad import, a mistaken
+ * delete, or a half-written file leaves nothing to go back to. These
+ * copies are not a backup strategy; they are the difference between losing
+ * an afternoon and losing the lot, and they cost one file copy per write.
+ *
+ * Supabase remains the real answer, and docs/SETUP.md §5.2 still says so.
+ */
+async function rotateBackups(): Promise<void> {
+  try {
+    const stat = await fs.stat(FILE).catch(() => null);
+    if (!stat) return;
+
+    // Shift older copies along: .9 is dropped, .1 becomes .2, and so on.
+    for (let i = BACKUP_COPIES - 1; i >= 1; i--) {
+      const from = `${FILE}.${i}.bak`;
+      const to = `${FILE}.${i + 1}.bak`;
+      await fs.rename(from, to).catch(() => {});
+    }
+    await fs.copyFile(FILE, `${FILE}.1.bak`).catch(() => {});
+  } catch {
+    // A failed backup must never stop an order being written. The write
+    // itself is what matters; the copy is a courtesy.
+  }
+}
+
 async function persist(): Promise<void> {
   const data = cache;
   if (!data) return;
@@ -142,6 +174,7 @@ async function persist(): Promise<void> {
   // half-written document.
   writeQueue = writeQueue.then(async () => {
     await fs.mkdir(ROOT, { recursive: true });
+    await rotateBackups();
     const tmp = `${FILE}.${process.pid}.tmp`;
     await fs.writeFile(tmp, JSON.stringify(data, null, 2), "utf8");
     await fs.rename(tmp, FILE);

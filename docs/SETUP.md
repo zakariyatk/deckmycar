@@ -101,6 +101,23 @@ never reaches a page that renders supplier costs or customer addresses.
 for development and explicitly not safe for production: two simultaneous
 writers can lose each other's changes, and there is no backup.
 
+### Where the store lives, and its backups
+
+In production the store defaults to `~/.deckmycar/store`, outside the
+application folder so a deploy cannot replace it. "Home" is whatever the
+host reports: on Hostinger that is the site's own directory, for example
+`/home/uNNNNNNNN/domains/example.com/.deckmycar/store`. Deploys leave it
+alone; deleting the website in the hosting panel would not. Set
+`DMC_STORE_DIR` to an absolute path to put it somewhere else.
+
+The admin dashboard always names the directory actually in use.
+
+Each write keeps the previous ten versions beside it as
+`store.json.1.bak` … `store.json.10.bak`, newest first. That is a
+safety net for a bad import or a mistaken delete, not a backup strategy:
+the copies sit on the same disk as the original. Copy them off the server
+periodically until Supabase is in place.
+
 To start the dev data over — clearing test orders, customers, discount codes
 and any product edits made in the admin — delete that file. It is recreated
 with the seeded defaults on the next request.
