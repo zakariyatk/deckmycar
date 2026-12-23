@@ -5,6 +5,12 @@ const nextConfig: NextConfig = {
   // lockfile in the user's home directory.
   turbopack: { root: import.meta.dirname },
 
+  // Build a self-contained server for hosting on your own machine: Next
+  // writes .next/standalone with server.js and only the node_modules it
+  // actually needs, so the upload is a fraction of the repo and nothing has
+  // to be installed on the host. See deploy/HOSTINGER.md.
+  output: "standalone",
+
   // Serve the app from a sub-path when NEXT_PUBLIC_BASE_PATH is set, e.g.
   // "/deckmycar" behind another site. Next inlines this at build time, so
   // the variable has to be present in the build environment, not only at
