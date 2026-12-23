@@ -1,0 +1,196 @@
+"use client";
+
+import { useActionState } from "react";
+import { cjPanelAction } from "@/lib/admin/actions";
+import { CJ_PANEL_IDLE, type CjPanelState } from "@/lib/suppliers/cj/state";
+import { CATEGORIES } from "@/data/categories";
+import { Button } from "@/components/ui/primitives";
+import { Field, Input, Panel, Select, Table, Td, Textarea, Th } from "./ui";
+
+/* =========================================================================
+   CJdropshipping panel
+   -------------------------------------------------------------------------
+   Search CJ, pick a product, and get back an import document. It does not
+   write anything: the prepared row goes into the ordinary import preview
+   below it, through the ordinary validator, committed by the ordinary
+   button. A supplier gets no shortcut past the checks.
+   ========================================================================= */
+
+function money(n: number | null, suffix = "QAR"): string {
+  if (n === null) return "—";
+  return `${n.toLocaleString("en-QA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${suffix}`;
+}
+
+export function CjPanel({
+  configured,
+  sandbox,
+}: {
+  configured: boolean;
+  sandbox: boolean;
+}) {
+  const [state, action, pending] = useActionState<CjPanelState, FormData>(
+    cjPanelAction,
+    CJ_PANEL_IDLE,
+  );
+
+  if (!configured) {
+    return (
+      <Panel
+        title="CJdropshipping"
+        description="Search a supplier catalogue and import straight into your products."
+      >
+        <div className="space-y-3 px-5 py-5 text-[13px] leading-relaxed text-muted">
+          <p>
+            Not connected. Create an API key in My CJ → Authorization → API, set it as{" "}
+            <code className="font-mono text-fg">CJ_API_KEY</code> in the server
+            environment, and restart the app.
+          </p>
+          <p>
+            Until then nothing changes: products are added by CSV and supplier orders
+            are placed by hand. The store does not pretend otherwise anywhere a
+            customer can see.
+          </p>
+        </div>
+      </Panel>
+    );
+  }
+
+  return (
+    <Panel
+      title="CJdropshipping"
+      description={
+        sandbox
+          ? "Connected in sandbox mode. Product data is real; orders placed at CJ are not fulfilled."
+          : "Connected in LIVE mode. Orders created at CJ are real, though always unpaid until someone pays them in My CJ."
+      }
+    >
+      <div className="space-y-5 px-5 py-5">
+        {state.error ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-bad/30 bg-bad/10 px-4 py-3 text-[13px] text-bad"
+          >
+            {state.error}
+          </div>
+        ) : null}
+        {state.notice ? (
+          <div
+            role="status"
+            className="rounded-xl border border-ok/30 bg-ok/10 px-4 py-3 text-[13px] text-ok"
+          >
+            {state.notice}
+          </div>
+        ) : null}
+
+        <form action={action} className="grid gap-3 sm:grid-cols-[1fr_200px_auto] sm:items-end">
+          <input type="hidden" name="intent" value="search" />
+          <Field label="Search CJ's catalogue" htmlFor="cj-keyword">
+            <Input
+              id="cj-keyword"
+              name="keyword"
+              defaultValue={state.keyword ?? ""}
+              placeholder="dash cam"
+              required
+            />
+          </Field>
+          <Field
+            label="Import into"
+            htmlFor="cj-category"
+            hint="CJ's categories are not yours."
+          >
+            <Select id="cj-category" name="category" defaultValue={state.category ?? ""} required>
+              <option value="">Choose…</option>
+              {CATEGORIES.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Button type="submit" variant="secondary" size="md" disabled={pending}>
+            {pending ? "Searching…" : "Search"}
+          </Button>
+        </form>
+
+        {state.phase === "results" && state.results ? (
+          state.results.length === 0 ? (
+            <p className="text-[13px] text-muted">
+              CJ returned nothing for “{state.keyword}”. Try a broader term.
+            </p>
+          ) : (
+            <div className="max-h-[460px] overflow-auto rounded-xl border border-line">
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Product</Th>
+                    <Th align="end">CJ price</Th>
+                    <Th align="end">Suggested</Th>
+                    <Th align="end">Stock</Th>
+                    <Th align="end">Prepare</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.results.map((hit) => (
+                    <tr key={hit.pid}>
+                      <Td>
+                        <div className="text-fg">{hit.name || "(untitled)"}</div>
+                        <div className="mt-0.5 font-mono text-[11px] text-faint">{hit.sku}</div>
+                      </Td>
+                      <Td align="end" className="whitespace-nowrap text-muted">
+                        {money(hit.supplierPrice, "")}
+                      </Td>
+                      <Td align="end" className="whitespace-nowrap">
+                        {money(hit.priceQar)}
+                      </Td>
+                      <Td align="end" className="whitespace-nowrap text-muted">
+                        {hit.inventory ?? "—"}
+                      </Td>
+                      <Td align="end">
+                        <form action={action}>
+                          <input type="hidden" name="intent" value="prepare" />
+                          <input type="hidden" name="pid" value={hit.pid} />
+                          <input type="hidden" name="keyword" value={state.keyword ?? ""} />
+                          <input type="hidden" name="category" value={state.category ?? ""} />
+                          <Button type="submit" variant="ghost" size="sm" disabled={pending}>
+                            Prepare
+                          </Button>
+                        </form>
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </div>
+          )
+        ) : null}
+
+        {state.phase === "prepared" && state.document ? (
+          <div className="space-y-3 rounded-xl border border-gold/30 bg-gold/5 p-4">
+            <p className="text-[13px] text-fg">
+              Copy this into the paste box below, then press “Check this file”. Edit the
+              title, description and specs first — they are the difference between your
+              listing and everyone else&apos;s.
+            </p>
+            {state.notes?.length ? (
+              <ul className="space-y-1">
+                {state.notes.map((note, i) => (
+                  <li key={i} className="text-[12px] leading-snug text-warn">
+                    {note}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <Textarea
+              readOnly
+              rows={10}
+              value={state.document}
+              spellCheck={false}
+              className="font-mono text-[12px]"
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          </div>
+        ) : null}
+      </div>
+    </Panel>
+  );
+}

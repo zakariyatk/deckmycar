@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { CjPanel } from "@/components/admin/cj-panel";
 import { ImportForm } from "@/components/admin/import-form";
 import { Flash, PageHeader, Panel, Table, Td, Th } from "@/components/admin/ui";
 import { buttonClass } from "@/components/ui/primitives";
 import { internalProducts } from "@/lib/catalog";
 import { sampleProductsVisible } from "@/lib/catalog-store";
-import { listImportedProducts } from "@/lib/db";
+import { isCjDropshippingConfigured, listImportedProducts } from "@/lib/db";
 import { IMPORT_COLUMNS, ALLOWED_IMAGE_HOSTS } from "@/lib/import/products";
 import { toggleSampleProductsAction } from "@/lib/admin/actions";
 import { PRODUCTS } from "@/data/products";
@@ -56,6 +57,13 @@ export default async function ImportProductsPage({
           value={samplesOn ? `${PRODUCTS.length} shown` : `${PRODUCTS.length} hidden`}
         />
       </div>
+
+      <section className="mb-6">
+        <CjPanel
+          configured={isCjDropshippingConfigured()}
+          sandbox={process.env.CJ_SANDBOX !== "0"}
+        />
+      </section>
 
       <ImportForm sampleCount={PRODUCTS.length} />
 

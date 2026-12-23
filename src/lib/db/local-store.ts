@@ -48,6 +48,19 @@ interface Shape {
    * replacing it, so the sample products can be switched off and back on.
    */
   importedProducts: Product[];
+  /**
+   * CJdropshipping tokens. Server-side only: they are credentials, and the
+   * store file is never served. Kept here rather than in memory because
+   * they last 180 days and CJ rate-limits issuing them to one per second.
+   */
+  cjAuth: CjStoredAuth | null;
+}
+
+export interface CjStoredAuth {
+  accessToken: string;
+  accessTokenExpiryDate: string;
+  refreshToken: string;
+  refreshTokenExpiryDate: string;
 }
 
 /**
@@ -76,6 +89,7 @@ const EMPTY: Shape = {
   settings: DEFAULT_SETTINGS,
   productOverrides: {},
   importedProducts: [],
+  cjAuth: null,
 };
 
 const { root: ROOT, file: FILE } = storeLocation();
@@ -328,6 +342,31 @@ export async function deleteImportedProduct(id: string): Promise<boolean> {
   delete db.productOverrides[id];
   await persist();
   return true;
+}
+
+/* --- Supplier credentials ------------------------------------------------ */
+
+export async function readCjAuth(): Promise<CjStoredAuth | null> {
+  const db = await load();
+  return db.cjAuth;
+}
+
+export async function writeCjAuth(auth: CjStoredAuth): Promise<void> {
+  const db = await load();
+  db.cjAuth = {
+    accessToken: auth.accessToken,
+    accessTokenExpiryDate: auth.accessTokenExpiryDate,
+    refreshToken: auth.refreshToken,
+    refreshTokenExpiryDate: auth.refreshTokenExpiryDate,
+  };
+  await persist();
+}
+
+/** Forgets the stored tokens, e.g. after changing the API key. */
+export async function clearCjAuth(): Promise<void> {
+  const db = await load();
+  db.cjAuth = null;
+  await persist();
 }
 
 /* --- Newsletter ---------------------------------------------------------- */

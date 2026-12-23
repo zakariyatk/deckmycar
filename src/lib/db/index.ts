@@ -33,6 +33,11 @@ export function isSupabaseConfigured(): boolean {
 }
 
 /** Which payment providers have credentials configured. */
+/** True when a CJdropshipping API key is present in the server environment. */
+export function isCjDropshippingConfigured(): boolean {
+  return Boolean(process.env.CJ_API_KEY?.trim());
+}
+
 export function isPaymentGatewayConfigured(): boolean {
   return Boolean(
     process.env.PAYMENT_PROVIDER &&
@@ -81,10 +86,13 @@ export function integrationStatuses(): IntegrationStatus[] {
     },
     {
       key: "suppliers",
-      label: "Supplier APIs (AliExpress / CJdropshipping)",
-      configured: false,
-      detail:
-        "Not implemented. Supplier fields are recorded per product and per order so fulfilment can be tracked by hand today, and the schema is ready for an API client later.",
+      label: "Supplier API (CJdropshipping)",
+      configured: isCjDropshippingConfigured(),
+      detail: isCjDropshippingConfigured()
+        ? process.env.CJ_SANDBOX === "0"
+          ? "Connected in LIVE mode. Orders created at CJ are real. They are created unpaid — nothing is charged until someone pays them in My CJ."
+          : "Connected in sandbox mode. Products and prices are real; orders go to CJ's sandbox and are not fulfilled. Set CJ_SANDBOX=0 when you are ready for real orders."
+        : "Not configured. Set CJ_API_KEY to search CJ's catalogue, import products and place supplier orders. Until then, products are added by CSV and orders are placed by hand.",
     },
   ];
 }

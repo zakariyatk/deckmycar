@@ -1,0 +1,266 @@
+import "server-only";
+
+import type {
+  CjCreateOrderRequest,
+  CjCreateOrderResponse,
+  CjEnvelope,
+  CjListResponse,
+  CjProductDetail,
+  CjTokens,
+} from "./types";
+import { readCjAuth, writeCjAuth } from "@/lib/db";
+
+/* =========================================================================
+   CJdropshipping API client
+   -------------------------------------------------------------------------
+   Written against https://developers.cjdropshipping.cn/en/api/api2/
+
+   Three things about CJ's API shape this code exists to handle:
+
+   1. Tokens last 180 days, and the token endpoint allows ONE call per
+      second. Asking for a token per request would rate-limit the store
+      within a page load, so tokens are persisted and reused, and refreshed
+      before they expire rather than after a failure.
+
+   2. The access token must never reach the browser. This module is
+      server-only and nothing it returns carries the token.
+
+   3. Creating an order and PAYING for an order are separate. This client
+      never sends payType 2, which would spend the CJ account balance. It
+      creates the order unpaid and leaves paying to a person in My CJ. An
+      integration that could quietly spend money on a supplier's say-so is
+      not one to run unattended.
+
+   The client is inert until CJ_API_KEY is set: every call throws a
+   CjNotConfigured, which the admin surfaces as "not configured" rather
+   than as a failure. Nothing here pretends to work without credentials.
+   ========================================================================= */
+
+const BASE = "https://developers.cjdropshipping.com/api2.0/v1";
+
+/** Refresh this long before the stated expiry, rather than on failure. */
+const REFRESH_MARGIN_MS = 24 * 60 * 60 * 1000;
+
+export class CjNotConfigured extends Error {
+  constructor() {
+    super(
+      "CJdropshipping is not configured. Set CJ_API_KEY in the server environment.",
+    );
+    this.name = "CjNotConfigured";
+  }
+}
+
+export class CjApiError extends Error {
+  constructor(
+    message: string,
+    readonly code: number,
+    readonly endpoint: string,
+  ) {
+    super(message);
+    this.name = "CjApiError";
+  }
+}
+
+export function isCjConfigured(): boolean {
+  return Boolean(process.env.CJ_API_KEY?.trim());
+}
+
+/**
+ * Whether orders go to CJ's sandbox. Defaults to sandbox: a misconfigured
+ * production store placing real supplier orders is a worse failure than one
+ * placing test orders, so the unsafe direction has to be chosen explicitly.
+ */
+export function cjSandboxMode(): boolean {
+  return process.env.CJ_SANDBOX !== "0";
+}
+
+/* --- Tokens -------------------------------------------------------------- */
+
+function expired(iso: string | undefined, marginMs = 0): boolean {
+  if (!iso) return true;
+  const at = Date.parse(iso.replace(" ", "T"));
+  if (Number.isNaN(at)) return true;
+  return at - marginMs <= Date.now();
+}
+
+/** In-flight token request, so concurrent callers do not stack up. */
+let pending: Promise<string> | null = null;
+
+async function fetchTokens(path: string, body: unknown): Promise<CjTokens> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  const envelope = (await res.json()) as CjEnvelope<CjTokens>;
+  if (!envelope.result || !envelope.data?.accessToken) {
+    throw new CjApiError(
+      envelope.message || `CJ returned ${res.status}`,
+      envelope.code ?? res.status,
+      path,
+    );
+  }
+  return envelope.data;
+}
+
+async function accessToken(): Promise<string> {
+  const apiKey = process.env.CJ_API_KEY?.trim();
+  if (!apiKey) throw new CjNotConfigured();
+
+  const stored = await readCjAuth();
+
+  if (stored?.accessToken && !expired(stored.accessTokenExpiryDate, REFRESH_MARGIN_MS)) {
+    return stored.accessToken;
+  }
+
+  if (pending) return pending;
+
+  pending = (async () => {
+    try {
+      // A refresh token still in date avoids a fresh sign-in, which is the
+      // call CJ rate-limits hardest.
+      if (stored?.refreshToken && !expired(stored.refreshTokenExpiryDate)) {
+        try {
+          const refreshed = await fetchTokens("/authentication/refreshAccessToken", {
+            refreshToken: stored.refreshToken,
+          });
+          await writeCjAuth(refreshed);
+          return refreshed.accessToken;
+        } catch {
+          // Refresh can fail if the token was revoked. Fall through to a
+          // full sign-in rather than leaving the store unable to talk to CJ.
+        }
+      }
+
+      const fresh = await fetchTokens("/authentication/getAccessToken", { apiKey });
+      await writeCjAuth(fresh);
+      return fresh.accessToken;
+    } finally {
+      pending = null;
+    }
+  })();
+
+  return pending;
+}
+
+/* --- Requests ------------------------------------------------------------ */
+
+async function request<T>(
+  path: string,
+  init: { method?: "GET" | "POST"; query?: Record<string, string | number | undefined>; body?: unknown },
+): Promise<T> {
+  if (!isCjConfigured()) throw new CjNotConfigured();
+
+  const token = await accessToken();
+
+  const url = new URL(`${BASE}${path}`);
+  for (const [key, value] of Object.entries(init.query ?? {})) {
+    if (value !== undefined && value !== "") url.searchParams.set(key, String(value));
+  }
+
+  const res = await fetch(url, {
+    method: init.method ?? "GET",
+    headers: {
+      "Content-Type": "application/json",
+      "CJ-Access-Token": token,
+    },
+    body: init.body ? JSON.stringify(init.body) : undefined,
+    cache: "no-store",
+  });
+
+  let envelope: CjEnvelope<T>;
+  try {
+    envelope = (await res.json()) as CjEnvelope<T>;
+  } catch {
+    throw new CjApiError(`CJ returned ${res.status} with a non-JSON body`, res.status, path);
+  }
+
+  if (!envelope.result) {
+    throw new CjApiError(
+      envelope.message || `CJ returned code ${envelope.code}`,
+      envelope.code ?? res.status,
+      path,
+    );
+  }
+  return envelope.data as T;
+}
+
+/* --- Products ------------------------------------------------------------ */
+
+export async function cjSearchProducts(options: {
+  keyword?: string;
+  page?: number;
+  size?: number;
+  countryCode?: string;
+}): Promise<CjListResponse> {
+  return request<CjListResponse>("/product/listV2", {
+    query: {
+      keyWord: options.keyword,
+      page: Math.max(1, Math.min(1000, options.page ?? 1)),
+      size: Math.max(1, Math.min(100, options.size ?? 20)),
+      countryCode: options.countryCode,
+    },
+  });
+}
+
+export async function cjProductDetail(pid: string): Promise<CjProductDetail> {
+  return request<CjProductDetail>("/product/query", { query: { pid } });
+}
+
+/* --- Orders -------------------------------------------------------------- */
+
+/**
+ * Creates an order at CJ **without paying for it**.
+ *
+ * payType is deliberately omitted, which CJ treats as 3: the order is
+ * created with status CREATED and someone pays it in My CJ. Paying
+ * automatically (payType 2) would let a bug, or a fraudulent order on the
+ * storefront, spend real money with no person in the loop.
+ */
+export async function cjCreateOrder(
+  order: Omit<CjCreateOrderRequest, "payType" | "isSandbox">,
+): Promise<CjCreateOrderResponse> {
+  return request<CjCreateOrderResponse>("/shopping/order/createOrderV2", {
+    method: "POST",
+    body: {
+      ...order,
+      isSandbox: cjSandboxMode() ? 1 : 0,
+    } satisfies CjCreateOrderRequest,
+  });
+}
+
+/* --- Connection check ---------------------------------------------------- */
+
+export interface CjConnectionResult {
+  ok: boolean;
+  detail: string;
+  sandbox: boolean;
+}
+
+/**
+ * Proves the credentials work, by asking for a token and one product. Used
+ * by the admin so "connected" means a round trip actually happened, rather
+ * than an environment variable being present.
+ */
+export async function cjCheckConnection(): Promise<CjConnectionResult> {
+  if (!isCjConfigured()) {
+    return {
+      ok: false,
+      detail: "CJ_API_KEY is not set in the server environment.",
+      sandbox: cjSandboxMode(),
+    };
+  }
+  try {
+    const list = await cjSearchProducts({ keyword: "car", size: 1 });
+    const found = list.content?.[0]?.productList?.length ?? 0;
+    return {
+      ok: true,
+      detail: `Connected. A test search returned ${found} product${found === 1 ? "" : "s"}.`,
+      sandbox: cjSandboxMode(),
+    };
+  } catch (err) {
+    const message = err instanceof CjApiError ? `${err.message} (code ${err.code})` : String(err);
+    return { ok: false, detail: `CJ rejected the request: ${message}`, sandbox: cjSandboxMode() };
+  }
+}

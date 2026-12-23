@@ -7,6 +7,10 @@ import { invalidateOverrides } from "../catalog-store";
 import { internalProductById, internalProducts } from "../catalog";
 import { buildImportPlan, type ExistingCatalogue } from "../import/products";
 import { serialisePlan, type ImportFormState } from "../import/plan";
+import { cjProductDetail, cjSearchProducts, isCjConfigured } from "../suppliers/cj/client";
+import { cjProductToRow, parseCjPrice, tidyTitle } from "../suppliers/cj/map";
+import type { CjPanelState } from "../suppliers/cj/state";
+import { CATEGORIES } from "@/data/categories";
 import {
   appendOrderTimeline,
   clearProductOverride,
@@ -23,6 +27,7 @@ import {
   writeSettings,
 } from "../db";
 import type {
+  CategorySlug,
   DiscountCode,
   DiscountKind,
   FulfilmentStatus,
@@ -630,4 +635,109 @@ export async function toggleSampleProductsAction(formData: FormData) {
     "/admin/products/import",
     show ? "Sample products are back in the catalogue." : "Sample products are hidden.",
   );
+}
+
+/* --- CJdropshipping ------------------------------------------------------ */
+
+function cjSettings() {
+  return {
+    fxRate: Number(process.env.CJ_FX_TO_QAR ?? "1") || 1,
+    markup: Number(process.env.CJ_DEFAULT_MARKUP ?? "2.6") || 2.6,
+  };
+}
+
+/**
+ * One entry point for the CJ panel: "search" lists candidates, "prepare"
+ * turns one of them into an import document.
+ *
+ * Nothing here writes to the catalogue. A prepared product goes into the
+ * ordinary import preview, through the ordinary validator, and is committed
+ * by the ordinary button — so a supplier cannot put anything on the
+ * storefront by a route a person could not have typed by hand.
+ */
+export async function cjPanelAction(
+  _state: CjPanelState,
+  formData: FormData,
+): Promise<CjPanelState> {
+  await requireAdmin();
+
+  if (!isCjConfigured()) {
+    return {
+      phase: "idle",
+      error:
+        "CJdropshipping is not configured. Set CJ_API_KEY in the server environment and restart the app.",
+    };
+  }
+
+  const category = str(formData, "category") as CategorySlug;
+  if (!CATEGORIES.some((c) => c.slug === category)) {
+    return {
+      phase: "idle",
+      error: "Choose which of your categories this belongs in — CJ's taxonomy is not yours.",
+    };
+  }
+
+  const { fxRate, markup } = cjSettings();
+  const settings = await readSettings();
+
+  if (str(formData, "intent") === "prepare") {
+    const pid = str(formData, "pid");
+    if (!pid) return { phase: "idle", error: "No product was chosen." };
+    try {
+      const detail = await cjProductDetail(pid);
+      const { row, notes } = cjProductToRow(detail, {
+        category,
+        fxRate,
+        markup,
+        fallbackBrand: settings.businessName,
+      });
+      const clean = Object.fromEntries(Object.entries(row).filter(([, v]) => v !== ""));
+      return {
+        phase: "prepared",
+        category,
+        keyword: str(formData, "keyword"),
+        document: JSON.stringify([clean], null, 1),
+        notes,
+        notice: `Prepared "${row.name}". Review it below, edit anything, then check and import it.`,
+      };
+    } catch (err) {
+      return {
+        phase: "idle",
+        error: `CJ rejected the request: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+  }
+
+  const keyword = str(formData, "keyword");
+  if (keyword.length < 2) {
+    return { phase: "idle", error: "Enter at least two characters to search for." };
+  }
+
+  try {
+    const list = await cjSearchProducts({ keyword, size: 20, countryCode: "QA" });
+    const found = (list.content ?? []).flatMap((c) => c.productList ?? []);
+    return {
+      phase: "results",
+      keyword,
+      category,
+      error: null,
+      results: found.slice(0, 20).map((p) => {
+        const raw = parseCjPrice(p.sellPrice);
+        return {
+          pid: String(p.id ?? p.pid ?? ""),
+          name: tidyTitle(p.nameEn ?? ""),
+          sku: p.sku ?? "",
+          image: p.bigImage ?? null,
+          supplierPrice: raw,
+          priceQar: raw === null ? null : Math.round(raw * fxRate * markup * 100) / 100,
+          inventory: p.totalVerifiedInventory ?? p.warehouseInventoryNum ?? null,
+        };
+      }),
+    };
+  } catch (err) {
+    return {
+      phase: "idle",
+      error: `CJ rejected the search: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
 }
