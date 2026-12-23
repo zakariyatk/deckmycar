@@ -30,11 +30,33 @@ export interface StoreLocation {
   ephemeral: boolean;
 }
 
-/** DMC_STORE_DIR overrides the location, e.g. a mounted volume. */
+/**
+ * Where the store goes, in order of preference.
+ *
+ * 1. DMC_STORE_DIR, if set. An explicit choice always wins.
+ * 2. In production, the home directory. A git deploy replaces the
+ *    application folder, so anything written inside it is lost — silently,
+ *    which is the worst way to lose an order. Home survives.
+ * 3. In development, ./data/runtime, where it is easy to inspect and
+ *    delete, and where no deploy is going to tread on it.
+ *
+ * Production defaulting outside the app rather than inside it is the point:
+ * getting this wrong costs real orders, so the safe path is the one that
+ * needs no configuration.
+ */
 const CONFIGURED_ROOT = process.env.DMC_STORE_DIR?.trim();
-const PROJECT_ROOT = CONFIGURED_ROOT
-  ? path.resolve(CONFIGURED_ROOT)
-  : path.join(process.cwd(), "data", "runtime");
+
+function defaultRoot(): string {
+  if (CONFIGURED_ROOT) return path.resolve(CONFIGURED_ROOT);
+  if (process.env.NODE_ENV === "production") {
+    const home = os.homedir();
+    // os.homedir() can return "" on an oddly configured host.
+    if (home) return path.join(home, ".deckmycar", "store");
+  }
+  return path.join(process.cwd(), "data", "runtime");
+}
+
+const PROJECT_ROOT = defaultRoot();
 const TEMP_ROOT = path.join(os.tmpdir(), "deckmycar-store");
 
 let resolved: StoreLocation | null = null;
