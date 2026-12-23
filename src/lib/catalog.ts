@@ -28,47 +28,45 @@ export function toPublic(product: Product): PublicProduct {
   return rest;
 }
 
-export function allProducts(): PublicProduct[] {
-  return catalogueSource().map(toPublic);
+export async function allProducts(): Promise<PublicProduct[]> {
+  return (await catalogueSource()).map(toPublic);
 }
 
 /** Internal record including supplier data. Server-side use only. */
-export function internalProductById(id: string): Product | undefined {
+export async function internalProductById(id: string): Promise<Product | undefined> {
   return catalogueById(id);
 }
 
-export function internalProducts(): Product[] {
+export async function internalProducts(): Promise<Product[]> {
   return catalogueSource();
 }
 
-export function productBySlug(slug: string): PublicProduct | undefined {
-  const p = catalogueBySlug(slug);
+export async function productBySlug(slug: string): Promise<PublicProduct | undefined> {
+  const p = await catalogueBySlug(slug);
   return p ? toPublic(p) : undefined;
 }
 
-export function productById(id: string): PublicProduct | undefined {
-  const p = catalogueById(id);
+export async function productById(id: string): Promise<PublicProduct | undefined> {
+  const p = await catalogueById(id);
   return p ? toPublic(p) : undefined;
 }
 
-export function productsByIds(ids: string[]): PublicProduct[] {
-  return ids
-    .map((id) => catalogueById(id))
-    .filter((p): p is Product => Boolean(p))
-    .map(toPublic);
+export async function productsByIds(ids: string[]): Promise<PublicProduct[]> {
+  const found = await Promise.all(ids.map((id) => catalogueById(id)));
+  return found.filter((p): p is Product => Boolean(p)).map(toPublic);
 }
 
 /**
  * Brands currently in the catalogue. Computed from the live list rather than
  * the seed, so a brand that arrives with an import is filterable at once.
  */
-export function catalogueBrands(): string[] {
-  return Array.from(new Set(catalogueSource().map((p) => p.brand))).sort();
+export async function catalogueBrands(): Promise<string[]> {
+  return Array.from(new Set((await catalogueSource()).map((p) => p.brand))).sort();
 }
 
 /** Price range across the live catalogue, used to bound the price filter. */
-export function cataloguePriceBounds(): { min: number; max: number } {
-  const prices = catalogueSource().map((p) => p.price);
+export async function cataloguePriceBounds(): Promise<{ min: number; max: number }> {
+  const prices = (await catalogueSource()).map((p) => p.price);
   if (prices.length === 0) return { min: 0, max: 0 };
   return { min: Math.min(...prices), max: Math.max(...prices) };
 }
@@ -76,25 +74,23 @@ export function cataloguePriceBounds(): { min: number; max: number } {
 /* --- Merchandising slices ------------------------------------------------ */
 
 /** Admin-curated featured products. */
-export function featuredProducts(limit = 8): PublicProduct[] {
-  return allProducts()
-    .filter((p) => p.featured)
-    .slice(0, limit);
+export async function featuredProducts(limit = 8): Promise<PublicProduct[]> {
+  return (await allProducts()).filter((p) => p.featured).slice(0, limit);
 }
 
 /**
  * Admin-curated best sellers. Ordered by genuine units sold where sales exist,
  * falling back to the admin's manual ordering while the store is new.
  */
-export function bestSellers(limit = 10): PublicProduct[] {
-  return allProducts()
+export async function bestSellers(limit = 10): Promise<PublicProduct[]> {
+  return (await allProducts())
     .filter((p) => p.bestSeller)
     .sort((a, b) => b.unitsSold - a.unitsSold)
     .slice(0, limit);
 }
 
-export function newArrivals(limit = 8): PublicProduct[] {
-  return allProducts()
+export async function newArrivals(limit = 8): Promise<PublicProduct[]> {
+  return (await allProducts())
     .slice()
     .sort((a, b) => Date.parse(b.listedAt) - Date.parse(a.listedAt))
     .slice(0, limit);
@@ -106,11 +102,11 @@ export function isNewArrival(product: PublicProduct, days = 30): boolean {
   return age <= days * 24 * 60 * 60 * 1000;
 }
 
-export function productsInCategory(
+export async function productsInCategory(
   category: CategorySlug,
   limit?: number,
-): PublicProduct[] {
-  const list = allProducts().filter((p) => p.category === category);
+): Promise<PublicProduct[]> {
+  const list = (await allProducts()).filter((p) => p.category === category);
   return typeof limit === "number" ? list.slice(0, limit) : list;
 }
 
@@ -118,11 +114,15 @@ export function productsInCategory(
  * Related products: same category first, then same brand, excluding the
  * product itself. Deliberately simple and deterministic.
  */
-export function relatedProducts(product: PublicProduct, limit = 4): PublicProduct[] {
-  const sameCategory = allProducts().filter(
+export async function relatedProducts(
+  product: PublicProduct,
+  limit = 4,
+): Promise<PublicProduct[]> {
+  const all = await allProducts();
+  const sameCategory = all.filter(
     (p) => p.id !== product.id && p.category === product.category,
   );
-  const sameBrand = allProducts().filter(
+  const sameBrand = all.filter(
     (p) =>
       p.id !== product.id &&
       p.category !== product.category &&
@@ -240,9 +240,12 @@ export interface SearchSuggestion {
   meta?: string;
 }
 
-export function searchProducts(query: string, limit = 24): PublicProduct[] {
+export async function searchProducts(
+  query: string,
+  limit = 24,
+): Promise<PublicProduct[]> {
   if (!query.trim()) return [];
-  const scored = allProducts()
+  const scored = (await allProducts())
     .filter((p) => matchesQuery(p, query))
     .map((p) => {
       const q = query.trim().toLowerCase();

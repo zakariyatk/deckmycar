@@ -40,14 +40,17 @@ export default async function HomePage() {
   const { locale, dict } = await getDict();
   const settings = await readSettings();
 
-  const trending = featuredProducts(8);
-  const best = bestSellers(10);
-  const fresh = newArrivals(8);
+  const [trending, best, fresh, everything] = await Promise.all([
+    featuredProducts(8),
+    bestSellers(10),
+    newArrivals(8),
+    allProducts(),
+  ]);
 
   // Genuine counts straight from the catalogue — not decoration.
   const counts: Record<string, number> = {};
   for (const category of CATEGORIES) {
-    counts[category.slug] = allProducts().filter((p) => p.category === category.slug).length;
+    counts[category.slug] = everything.filter((p) => p.category === category.slug).length;
   }
 
   const ratings = ratingsFor([...trending, ...best, ...fresh]);

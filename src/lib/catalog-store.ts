@@ -21,17 +21,31 @@ import type { ProductOverride } from "./db/local-store";
    happens when a real catalogue is imported. They are hidden rather than
    deleted, so the switch is reversible and nothing is lost.
 
-   The read is synchronous on purpose: every catalogue accessor is sync and
-   called from dozens of server components, and the backing store is a small
-   local JSON file. It is re-read only when the file's mtime changes, which
-   also means an edit saved in one Next.js bundle is picked up by the others.
-   When Supabase replaces the local store this module goes away: imported
-   products become rows and overrides become columns.
+   The accessors are async because one of the two backing stores is a
+   database. On the JSON store the read is still synchronous underneath,
+   re-read only when the file's mtime changes, so an edit saved in one
+   Next.js bundle is picked up by the others. On Supabase the products are
+   fetched and held for a few seconds, so a page that asks for the
+   catalogue five times makes one query rather than five.
+
+   On Supabase there are no overrides: a product is a row, and the admin
+   edits it. The seeded samples still live in code, so they are read-only
+   there — they are demonstration data meant to be switched off.
 
    Server-only: these records carry supplier name, SKU, URL and landed cost.
    ========================================================================= */
 
+import { isSupabaseConfigured, listImportedProducts, readSettings } from "./db";
+
 const FILE = storeLocation().file;
+
+/**
+ * How long a Supabase read is reused. Long enough that one page render
+ * makes one query; short enough that an admin edit shows up on the next
+ * look without anyone clearing anything. invalidate() shortcuts it after
+ * a write.
+ */
+const DB_CACHE_MS = 5_000;
 
 interface RuntimeCatalogue {
   overrides: Record<string, ProductOverride>;
@@ -43,8 +57,28 @@ const EMPTY: RuntimeCatalogue = { overrides: {}, imported: [], showSamples: true
 
 let cachedMtimeMs: number | null = null;
 let cached: RuntimeCatalogue = EMPTY;
+let dbCachedAt = 0;
 
-function runtime(): RuntimeCatalogue {
+async function runtime(): Promise<RuntimeCatalogue> {
+  if (isSupabaseConfigured()) {
+    if (Date.now() - dbCachedAt < DB_CACHE_MS && cached !== EMPTY) return cached;
+    const [imported, settings] = await Promise.all([
+      listImportedProducts(),
+      readSettings(),
+    ]);
+    cached = {
+      // A product in the database is already whole: nothing to layer.
+      overrides: {},
+      imported,
+      showSamples: settings.showSampleProducts !== false,
+    };
+    dbCachedAt = Date.now();
+    return cached;
+  }
+  return runtimeFromFile();
+}
+
+function runtimeFromFile(): RuntimeCatalogue {
   let mtime = -1;
   try {
     mtime = statSync(FILE).mtimeMs;
@@ -75,17 +109,21 @@ function runtime(): RuntimeCatalogue {
   return cached;
 }
 
-export function overrideMap(): Record<string, ProductOverride> {
-  return runtime().overrides;
+export async function overrideMap(): Promise<Record<string, ProductOverride>> {
+  return (await runtime()).overrides;
 }
 
-/** Forces the next read to hit disk. Called after the admin saves a change. */
+/** Forces the next read to go to the store. Called after the admin saves. */
 export function invalidateOverrides(): void {
   cachedMtimeMs = null;
+  dbCachedAt = 0;
 }
 
-export function applyOverride(product: Product): Product {
-  const patch = overrideMap()[product.id];
+export function applyOverride(
+  product: Product,
+  map: Record<string, ProductOverride>,
+): Product {
+  const patch = map[product.id];
   if (!patch) return product;
   // Only the keys the admin actually set are applied; `undefined` entries
   // must not blank out a stored value.
@@ -98,28 +136,30 @@ export function applyOverride(product: Product): Product {
   return merged;
 }
 
-export function applyOverrides(products: Product[]): Product[] {
-  const map = overrideMap();
+export function applyOverrides(
+  products: Product[],
+  map: Record<string, ProductOverride>,
+): Product[] {
   if (Object.keys(map).length === 0) return products;
-  return products.map(applyOverride);
+  return products.map((p) => applyOverride(p, map));
 }
 
 /** True when the seeded sample products are part of the live catalogue. */
-export function sampleProductsVisible(): boolean {
-  return runtime().showSamples;
+export async function sampleProductsVisible(): Promise<boolean> {
+  return (await runtime()).showSamples;
 }
 
 /** Products added through the importer, before overrides are applied. */
-export function importedProductsSync(): Product[] {
-  return runtime().imported;
+export async function importedProductsSync(): Promise<Product[]> {
+  return (await runtime()).imported;
 }
 
 /**
  * The live catalogue: imported products first (they are the real ones), then
  * the samples when they are switched on, with admin edits applied to both.
  */
-export function catalogueSource(): Product[] {
-  const { imported, showSamples } = runtime();
+export async function catalogueSource(): Promise<Product[]> {
+  const { imported, showSamples, overrides } = await runtime();
   const seeded = showSamples ? PRODUCTS : [];
   // An imported product wins over a seeded one with the same id, so a
   // sample can be superseded rather than duplicated.
@@ -128,21 +168,25 @@ export function catalogueSource(): Product[] {
   const rest = seeded.filter(
     (p) => !importedIds.has(p.id) && !importedSlugs.has(p.slug),
   );
-  return applyOverrides([...imported, ...rest]);
+  return applyOverrides([...imported, ...rest], overrides);
 }
 
-let indexMtime: number | null = null;
+let indexStamp: string | null = null;
 let byId = new Map<string, Product>();
 let bySlug = new Map<string, Product>();
 
-function indexes(): { byId: Map<string, Product>; bySlug: Map<string, Product> } {
-  // Rebuilt only when the store file changes; the seed itself is static.
-  const current = cachedMtimeMs;
-  if (indexMtime !== current || byId.size === 0) {
-    const list = catalogueSource();
+async function indexes(): Promise<{
+  byId: Map<string, Product>;
+  bySlug: Map<string, Product>;
+}> {
+  // Rebuilt when the backing store changes: the file's mtime, or the
+  // moment the database copy was taken. The seed itself is static.
+  const stamp = `${cachedMtimeMs}:${dbCachedAt}`;
+  if (indexStamp !== stamp || byId.size === 0) {
+    const list = await catalogueSource();
     byId = new Map(list.map((p) => [p.id, p]));
     bySlug = new Map(list.map((p) => [p.slug, p]));
-    indexMtime = cachedMtimeMs;
+    indexStamp = stamp;
   }
   return { byId, bySlug };
 }
@@ -151,8 +195,8 @@ function indexes(): { byId: Map<string, Product>; bySlug: Map<string, Product> }
  * The record as it was seeded or imported, before admin overrides. The
  * product editor shows this as "what a reset would restore".
  */
-export function baseProductById(id: string): Product | undefined {
-  const { imported, showSamples } = runtime();
+export async function baseProductById(id: string): Promise<Product | undefined> {
+  const { imported, showSamples } = await runtime();
   return (
     imported.find((p) => p.id === id) ??
     (showSamples ? PRODUCTS.find((p) => p.id === id) : undefined)
@@ -160,16 +204,14 @@ export function baseProductById(id: string): Product | undefined {
 }
 
 /** Every slug in the live catalogue, for generateStaticParams. */
-export function catalogueSlugs(): string[] {
-  return catalogueSource().map((p) => p.slug);
+export async function catalogueSlugs(): Promise<string[]> {
+  return (await catalogueSource()).map((p) => p.slug);
 }
 
-export function catalogueById(id: string): Product | undefined {
-  runtime();
-  return indexes().byId.get(id);
+export async function catalogueById(id: string): Promise<Product | undefined> {
+  return (await indexes()).byId.get(id);
 }
 
-export function catalogueBySlug(slug: string): Product | undefined {
-  runtime();
-  return indexes().bySlug.get(slug);
+export async function catalogueBySlug(slug: string): Promise<Product | undefined> {
+  return (await indexes()).bySlug.get(slug);
 }

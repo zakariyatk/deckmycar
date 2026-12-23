@@ -18,13 +18,13 @@ export default async function SearchPage({
 }) {
   const sp = await searchParams;
   const { locale, dict } = await getDict();
-  const query = parseShopQuery(sp);
+  const query = await parseShopQuery(sp);
   const term = query.query ?? "";
 
   // searchProducts ranks by relevance; CatalogView then applies any extra
   // filters from the URL. The term stays in `query` so it is preserved in
   // every filter, sort and pagination link the page builds.
-  const source = term ? searchProducts(term, 200) : [];
+  const source = term ? await searchProducts(term, 200) : [];
 
   return (
     <CatalogView

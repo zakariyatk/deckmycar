@@ -20,7 +20,7 @@ export async function GET(request: Request) {
 
   const needle = q.toLowerCase();
 
-  const products = searchProducts(q, 6).map((p) => ({
+  const products = (await searchProducts(q, 6)).map((p) => ({
     slug: p.slug,
     name: locale === "ar" ? p.nameAr || p.name : p.name,
     brand: p.brand,
@@ -37,7 +37,7 @@ export async function GET(request: Request) {
     .slice(0, 3)
     .map((c) => ({ slug: c.slug, name: locale === "ar" ? c.nameAr : c.name }));
 
-  const brands = catalogueBrands()
+  const brands = (await catalogueBrands())
     .filter((b) => b.toLowerCase().includes(needle))
     .slice(0, 3);
 

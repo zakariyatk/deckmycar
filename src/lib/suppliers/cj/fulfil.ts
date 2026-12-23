@@ -30,8 +30,10 @@ export interface CjOrderPlan {
 }
 
 /** Is this product one CJ can fulfil? */
-function cjSupplied(productId: string): { ok: boolean; sku: string | null; why: string } {
-  const product = internalProductById(productId);
+async function cjSupplied(
+  productId: string,
+): Promise<{ ok: boolean; sku: string | null; why: string }> {
+  const product = await internalProductById(productId);
   if (!product) {
     return { ok: false, sku: null, why: "The product is no longer in the catalogue." };
   }
@@ -68,17 +70,17 @@ export function formatQatarAddress(address: QatarAddress): string {
   return parts.join(", ");
 }
 
-export function buildCjOrder(
+export async function buildCjOrder(
   order: Order,
   settings: StoreSettings,
   logisticName: string,
-): CjOrderPlan {
+): Promise<CjOrderPlan> {
   const lines: CjOrderLine[] = [];
   const skipped: CjOrderPlan["skipped"] = [];
   let sampleSku: string | null = null;
 
   for (const line of order.lines) {
-    const check = cjSupplied(line.productId);
+    const check = await cjSupplied(line.productId);
     if (!check.ok || !check.sku) {
       skipped.push({ productId: line.productId, name: line.name, reason: check.why });
       continue;

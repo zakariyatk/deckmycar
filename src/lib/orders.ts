@@ -9,7 +9,7 @@ import type {
   StoreSettings,
 } from "./types";
 import { computeTotals, priceLines } from "./cart-math";
-import { internalProductById, productById } from "./catalog";
+import { internalProductById, productsByIds } from "./catalog";
 import { discountApplies } from "./discounts";
 import { normaliseQatarMobile } from "./format";
 import { zoneForArea } from "./settings";
@@ -153,7 +153,11 @@ export async function createOrder(
   }
 
   // Re-price from the catalogue. The client's prices are ignored entirely.
-  const priced = priceLines(request.lines, (id) => productById(id));
+  // The products are resolved first so that priceLines stays a pure,
+  // synchronous function: the cart uses it in the browser too.
+  const catalogue = await productsByIds(request.lines.map((l) => l.productId));
+  const priceable = new Map(catalogue.map((p) => [p.id, p]));
+  const priced = priceLines(request.lines, (id) => priceable.get(id));
   if (priced.length === 0) {
     return { ok: false, status: 400, error: "None of these products are available" };
   }
@@ -195,16 +199,20 @@ export async function createOrder(
   /* --- Persist ---------------------------------------------------------- */
   const now = new Date().toISOString();
 
-  const orderLines: OrderLine[] = priced.map((l) => ({
+  // Supplier SKUs are snapshotted for fulfilment, read once rather than
+  // once per line. They are stripped again before an order reaches a
+  // browser.
+  const internal = await Promise.all(
+    priced.map((l) => internalProductById(l.product.id)),
+  );
+  const orderLines: OrderLine[] = priced.map((l, i) => ({
     productId: l.product.id,
     name: l.product.name,
     slug: l.product.slug,
     unitPrice: l.product.price,
     quantity: l.quantity,
     lineTotal: l.lineTotal,
-    // Supplier SKU is snapshotted for fulfilment. It is stripped again
-    // before an order is ever sent to the browser.
-    supplierSku: internalProductById(l.product.id)?.supplier.sku ?? null,
+    supplierSku: internal[i]?.supplier.sku ?? null,
   }));
 
   const customer = await upsertCustomer({
@@ -245,11 +253,23 @@ export async function createOrder(
 
 /**
  * Strips internal fields before an order is returned to a customer.
- * Supplier SKUs must never reach the storefront.
+ *
+ * Two of them, and both matter:
+ *
+ * - `supplierSku` on each line, which names what we buy.
+ * - `supplierOrder`, which carries the supplier's name, their order id,
+ *   what we paid them and which lines we could not source. It is null
+ *   until someone sends the order to CJ, which is exactly why a spread
+ *   that forgot it looked harmless.
+ *
+ * Written as an explicit destructure so a field added to Order in future
+ * is a decision here rather than an accident.
  */
 export function toCustomerOrder(order: Order) {
+  const { supplierOrder: _supplierOrder, ...customerFacing } = order;
+  void _supplierOrder;
   return {
-    ...order,
+    ...customerFacing,
     lines: order.lines.map(({ supplierSku: _s, ...rest }) => {
       void _s;
       return rest;

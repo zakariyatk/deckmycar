@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 
 export default async function AboutPage() {
   const settings = await readSettings();
-  const productCount = allProducts().length;
+  const productCount = (await allProducts()).length;
 
   return (
     <ContentPage

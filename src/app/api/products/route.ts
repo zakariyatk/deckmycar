@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ products: [], ratings: {} });
   }
 
-  const found = productsByIds(ids);
+  const found = await productsByIds(ids);
   // Preserve the order the caller asked for (most-recent-first for views).
   const order = new Map(ids.map((id, i) => [id, i]));
   found.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));

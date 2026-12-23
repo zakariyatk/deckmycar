@@ -23,8 +23,10 @@ export default async function ImportProductsPage({
   const err = typeof params.err === "string" ? params.err : undefined;
 
   const imported = await listImportedProducts();
-  const samplesOn = sampleProductsVisible();
-  const live = internalProducts();
+  const [samplesOn, live] = await Promise.all([
+    sampleProductsVisible(),
+    internalProducts(),
+  ]);
 
   return (
     <div>

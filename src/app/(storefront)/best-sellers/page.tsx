@@ -18,14 +18,14 @@ export default async function BestSellersPage({
 }) {
   const sp = await searchParams;
   const { locale, dict } = await getDict();
-  const query = parseShopQuery(sp);
+  const query = await parseShopQuery(sp);
 
   return (
     <CatalogView
       locale={locale}
       basePath="/best-sellers"
       query={query}
-      source={bestSellers(60)}
+      source={await bestSellers(60)}
       eyebrow={dict.nav.shopAll}
       title={dict.sections.bestSellers}
       subtitle={dict.sections.bestSellersSub}

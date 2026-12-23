@@ -26,7 +26,7 @@ export interface Crumb {
  * best sellers and search. Filtering and sorting run on the server from the
  * URL, so results are consistent, shareable and crawlable.
  */
-export function CatalogView({
+export async function CatalogView({
   locale,
   basePath,
   query,
@@ -60,7 +60,7 @@ export function CatalogView({
 
   // Only offer brands that exist in this page's source set.
   const brandsHere = Array.from(new Set(source.map((p) => p.brand))).sort();
-  const priceBounds = cataloguePriceBounds();
+  const priceBounds = await cataloguePriceBounds();
 
   const count = activeFilterCount(query);
   const firstShown = sorted.length === 0 ? 0 : (page - 1) * PER_PAGE + 1;

@@ -23,7 +23,7 @@ export default async function AdminDashboard() {
     listSubscribers(),
     listDiscounts(),
   ]);
-  const products = internalProducts();
+  const products = await internalProducts();
   const integrations = integrationStatuses();
 
   // Revenue counts delivered orders only. Anything earlier can still be

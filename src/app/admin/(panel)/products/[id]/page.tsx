@@ -43,8 +43,10 @@ export default async function AdminProductEditPage({
   // what the storefront actually serves. `base` is the untouched record it
   // was built from, seeded or imported, so the page can show what a reset
   // would restore.
-  const product = internalProductById(id);
-  const base = baseProductById(id);
+  const [product, base] = await Promise.all([
+    internalProductById(id),
+    baseProductById(id),
+  ]);
   if (!product || !base) notFound();
 
   const overrides = await listProductOverrides();

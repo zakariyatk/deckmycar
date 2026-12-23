@@ -9,7 +9,7 @@ import { allProducts } from "@/lib/catalog";
  * transient, or both, and listing them would invite crawlers into pages that
  * mean nothing without a session.
  */
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   const staticPages: MetadataRoute.Sitemap = [
@@ -43,7 +43,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.85,
   }));
 
-  const productPages: MetadataRoute.Sitemap = allProducts().map((p) => ({
+  const productPages: MetadataRoute.Sitemap = (await allProducts()).map((p) => ({
     url: `${SITE_URL}/product/${p.slug}`,
     // The date the product was listed is a real signal; inventing a more
     // recent one to look fresh would be lying to the crawler.

@@ -18,14 +18,14 @@ export default async function NewArrivalsPage({
 }) {
   const sp = await searchParams;
   const { locale, dict } = await getDict();
-  const query = { ...parseShopQuery(sp), sort: "newest" as const };
+  const query = { ...(await parseShopQuery(sp)), sort: "newest" as const };
 
   return (
     <CatalogView
       locale={locale}
       basePath="/new-arrivals"
       query={query}
-      source={newArrivals(60)}
+      source={await newArrivals(60)}
       eyebrow={dict.common.new}
       title={dict.sections.newArrivals}
       subtitle={dict.sections.newArrivalsSub}

@@ -48,7 +48,7 @@ export default async function AdminMarketingPage({
     listBanners(),
   ]);
 
-  const products = internalProducts();
+  const products = await internalProducts();
   const featured = products.filter((p) => p.featured);
   const bestSellers = products.filter((p) => p.bestSeller);
   const activeBanner = banners.find((b) => b.active);

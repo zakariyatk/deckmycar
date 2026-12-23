@@ -50,8 +50,10 @@ export default async function CategoryPage({
 
   const sp = await searchParams;
   const { locale, dict } = await getDict();
-  const query = parseShopQuery(sp);
-  const source = productsInCategory(category.slug);
+  const [query, source] = await Promise.all([
+    parseShopQuery(sp),
+    productsInCategory(category.slug),
+  ]);
 
   const name = locale === "ar" ? category.nameAr : category.name;
   const tagline = locale === "ar" ? category.taglineAr : category.tagline;

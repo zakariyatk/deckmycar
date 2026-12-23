@@ -79,13 +79,13 @@ export default async function AdminOrderDetail({
   // Supplier cost is read fresh from the catalogue. The order itself stores
   // only the SKU, so historical cost changes are not misrepresented as the
   // cost at the time of sale — this is today's cost, labelled as such.
-  const lineCosts = order.lines.map((line) => {
-    const product = internalProductById(line.productId);
-    return {
-      line,
-      supplier: product?.supplier ?? null,
-    };
-  });
+  const lineProducts = await Promise.all(
+    order.lines.map((line) => internalProductById(line.productId)),
+  );
+  const lineCosts = order.lines.map((line, i) => ({
+    line,
+    supplier: lineProducts[i]?.supplier ?? null,
+  }));
   const knownCost = lineCosts.reduce(
     (sum, { line, supplier }) => sum + (supplier ? supplier.costQar * line.quantity : 0),
     0,

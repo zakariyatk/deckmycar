@@ -37,7 +37,8 @@ export default async function AdminProductsPage({
   const q = (Array.isArray(sp.q) ? sp.q[0] : sp.q)?.toLowerCase().trim() ?? "";
 
   const overrides = await listProductOverrides();
-  let products = internalProducts();
+  const everything = await internalProducts();
+  let products = everything;
 
   if (categoryParam && CATEGORIES.some((c) => c.slug === categoryParam)) {
     products = products.filter((p) => p.category === categoryParam);
@@ -119,7 +120,7 @@ export default async function AdminProductsPage({
       <Panel
         footer={
           <p className="text-[12px] text-faint">
-            Showing {products.length} of {internalProducts().length} products. Sample
+            Showing {products.length} of {everything.length} products. Sample
             products are seeded source data; imported products came from a file you
             loaded. Edits to either are stored as overrides and can be reverted per
             product.

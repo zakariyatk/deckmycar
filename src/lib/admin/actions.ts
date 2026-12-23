@@ -166,7 +166,7 @@ export async function saveProductAction(formData: FormData) {
   const id = str(formData, "id");
   const to = `/admin/products/${id}`;
 
-  const product = internalProductById(id);
+  const product = await internalProductById(id);
   if (!product) back("/admin/products", undefined, "That product no longer exists.");
 
   const price = money(formData, "price");
@@ -268,7 +268,7 @@ export async function toggleProductFlagAction(formData: FormData) {
     back("/admin/products", undefined, "Unknown flag.");
   }
 
-  const product = internalProductById(id);
+  const product = await internalProductById(id);
   if (!product) back("/admin/products", undefined, "That product no longer exists.");
 
   await saveProductOverride(id, { [flag]: !product[flag] });
@@ -518,10 +518,10 @@ export async function saveDeliveryZonesAction(formData: FormData) {
  * data. An import may replace a product it previously imported, but never
  * silently collide with a sample.
  */
-function existingCatalogue(): ExistingCatalogue {
+async function existingCatalogue(): Promise<ExistingCatalogue> {
   const slugs = new Map<string, { id: string; isDemo: boolean }>();
   const ids = new Map<string, { slug: string; isDemo: boolean }>();
-  for (const product of internalProducts()) {
+  for (const product of await internalProducts()) {
     slugs.set(product.slug, { id: product.id, isDemo: product.isDemo });
     ids.set(product.id, { slug: product.slug, isDemo: product.isDemo });
   }
@@ -548,7 +548,7 @@ async function previewImport(formData: FormData): Promise<ImportFormState> {
   }
 
   const settings = await readSettings();
-  const plan = buildImportPlan(document, existingCatalogue(), {
+  const plan = buildImportPlan(document, await existingCatalogue(), {
     brand: settings.businessName,
   });
 
@@ -571,7 +571,7 @@ async function commitImport(formData: FormData): Promise<ImportFormState> {
   const removeSamples = bool(formData, "removeSamples");
 
   const settings = await readSettings();
-  const plan = buildImportPlan(document, existingCatalogue(), {
+  const plan = buildImportPlan(document, await existingCatalogue(), {
     brand: settings.businessName,
   });
 
@@ -871,7 +871,7 @@ export async function fulfilWithCjAction(formData: FormData) {
   const settings = await readSettings();
 
   // Work out which lines CJ can take before asking it for anything.
-  const dryRun = buildCjOrder(order, settings, "placeholder");
+  const dryRun = await buildCjOrder(order, settings, "placeholder");
   if (!dryRun.request || !dryRun.sampleSku) {
     back(
       to,
@@ -893,7 +893,7 @@ export async function fulfilWithCjAction(formData: FormData) {
     );
   }
 
-  const plan = buildCjOrder(order, settings, methods[0]);
+  const plan = await buildCjOrder(order, settings, methods[0]);
   if (!plan.request) back(to, undefined, "Could not build the supplier order.");
 
   try {

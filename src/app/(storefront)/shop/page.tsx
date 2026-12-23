@@ -20,7 +20,7 @@ export default async function ShopPage({
 }) {
   const params = await searchParams;
   const { locale, dict } = await getDict();
-  const query = parseShopQuery(params);
+  const query = await parseShopQuery(params);
 
   return (
     <>
@@ -34,7 +34,7 @@ export default async function ShopPage({
         locale={locale}
         basePath="/shop"
         query={query}
-        source={allProducts()}
+        source={await allProducts()}
         eyebrow={dict.sections.explore}
         title={dict.shop.title}
         subtitle={

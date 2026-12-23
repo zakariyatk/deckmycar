@@ -32,13 +32,16 @@ function list(value: string | string[] | undefined): string[] {
 const VALID_CATEGORIES = new Set(CATEGORIES.map((c) => c.slug));
 
 
-export function parseShopQuery(params: RawParams): ShopQuery {
+export async function parseShopQuery(params: RawParams): Promise<ShopQuery> {
   const categories = list(params.category).filter((c) =>
     VALID_CATEGORIES.has(c as CategorySlug),
   ) as CategorySlug[];
 
-  const bounds = cataloguePriceBounds();
-  const validBrands = new Set(catalogueBrands());
+  const [bounds, knownBrands] = await Promise.all([
+    cataloguePriceBounds(),
+    catalogueBrands(),
+  ]);
+  const validBrands = new Set(knownBrands);
   const brands = list(params.brand).filter((b) => validBrands.has(b));
 
   const minRaw = Number(first(params.min));

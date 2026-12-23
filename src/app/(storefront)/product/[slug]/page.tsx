@@ -25,8 +25,8 @@ import { catalogueSlugs } from "@/lib/catalog-store";
 import { CATEGORY_BY_SLUG } from "@/data/categories";
 import { zoneEta } from "@/lib/settings";
 
-export function generateStaticParams() {
-  return catalogueSlugs().map((slug) => ({ slug }));
+export async function generateStaticParams() {
+  return (await catalogueSlugs()).map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({
@@ -35,7 +35,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = productBySlug(slug);
+  const product = await productBySlug(slug);
   if (!product) return { title: "Product not found" };
 
   const category = CATEGORY_BY_SLUG.get(product.category);
@@ -60,7 +60,7 @@ export default async function ProductPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = productBySlug(slug);
+  const product = await productBySlug(slug);
   if (!product) notFound();
 
   const { locale, dict } = await getDict();
@@ -68,7 +68,7 @@ export default async function ProductPage({
   const category = CATEGORY_BY_SLUG.get(product.category);
   const rating = getRatingSummary(product.id);
   const reviews = reviewsForProduct(product.id);
-  const related = relatedProducts(product, 4);
+  const related = await relatedProducts(product, 4);
   const relatedRatings = ratingsFor(related);
 
   const name = locale === "ar" ? product.nameAr || product.name : product.name;
