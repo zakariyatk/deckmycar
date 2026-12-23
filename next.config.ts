@@ -5,11 +5,15 @@ const nextConfig: NextConfig = {
   // lockfile in the user's home directory.
   turbopack: { root: import.meta.dirname },
 
-  // Build a self-contained server for hosting on your own machine: Next
-  // writes .next/standalone with server.js and only the node_modules it
-  // actually needs, so the upload is a fraction of the repo and nothing has
-  // to be installed on the host. See deploy/HOSTINGER.md.
-  output: "standalone",
+  // Opt-in self-contained build, for uploading the server by hand:
+  // `npm run package` sets NEXT_STANDALONE=1 and Next writes
+  // .next/standalone with server.js plus only the node_modules it needs.
+  //
+  // It is deliberately NOT the default. A host that builds from git and
+  // runs `next start` cannot use a standalone build — Next warns that the
+  // two do not work together — so leaving it on would break the Hostinger
+  // pipeline. See deploy/HOSTINGER.md for both routes.
+  output: process.env.NEXT_STANDALONE === "1" ? "standalone" : undefined,
 
   // Serve the app from a sub-path when NEXT_PUBLIC_BASE_PATH is set, e.g.
   // "/deckmycar" behind another site. Next inlines this at build time, so

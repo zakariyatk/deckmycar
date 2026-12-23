@@ -5,11 +5,12 @@
   "description": "DeckMyCar - Premium automotive accessories and gadgets store for Qatar",
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start -p 3000",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "package": "next build && node scripts/package-standalone.mjs"
+    "package": "node scripts/package-standalone.mjs",
+    "build:turbopack": "next build"
   },
   "dependencies": {
     "next": "^16.5.3",

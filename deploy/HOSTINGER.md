@@ -29,7 +29,47 @@ Node **20 or newer** is required. Node 18 will fail at startup.
 
 ---
 
-## 2. Build the bundle
+## 2. Deploying from GitHub (what you are using)
+
+Hostinger clones the repo, runs `npm install`, then `npm run build`, and
+serves the result with `next start`. Two things make that work on their
+servers:
+
+**The build must use Webpack, not Turbopack.** Hostinger's build machines
+run an older glibc, so Next cannot load its native SWC binary:
+
+```
+Attempted to load @next/swc-linux-x64-gnu, but an error occurred:
+/lib64/libm.so.6: version `GLIBC_2.29' not found
+```
+
+It falls back to WebAssembly, and Turbopack refuses to build with WASM
+bindings. The `build` script is therefore `next build --webpack`. Do not
+change it back, or the deploy fails at exactly that point.
+
+**`output: "standalone"` must stay off for this route.** Next warns that
+`next start` does not work with a standalone build, and `next start` is what
+the host runs. It is opt-in through `NEXT_STANDALONE=1`, which only
+`npm run package` sets — see section 3 for that route.
+
+### Environment variables
+
+`NEXT_PUBLIC_*` values are inlined during the build, so they must exist when
+Hostinger builds, not merely at runtime. They live in the committed
+`.env.production`, which holds nothing secret.
+
+Secrets are read at runtime and go in hPanel's Node.js environment panel:
+
+| Variable | Value |
+| --- | --- |
+| `ADMIN_PASSWORD` | 8+ characters. Without it nobody can sign in to `/admin` at all. |
+| `DMC_STORE_DIR` | Optional, but point it at a folder **outside** the application directory, or the next deploy wipes your orders. |
+
+Then redeploy from the Hostinger panel. Jump to section 4 to check it.
+
+---
+
+## 3. Alternative: build locally and upload
 
 On your own machine, in the project folder:
 
@@ -55,7 +95,7 @@ bundle. Test orders and test discount codes must not travel to production.
 
 ---
 
-## 3. Upload and run
+### Upload and run
 
 1. In hPanel, create the Node.js application for `deckmycar.adddots.com`.
 2. Set the **application root** to the folder you upload into, and the
@@ -79,7 +119,7 @@ rule and no `.htaccess` involved.
 
 ---
 
-## 4. Check it worked
+## 4. Check it worked, whichever route you took
 
 In this order — each one catches a different failure:
 
