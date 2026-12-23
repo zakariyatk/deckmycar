@@ -115,10 +115,17 @@ export async function syncCjProducts(
     const stockCount =
       (vid ? await cjVariantStock(vid) : null) ?? variantStock(variant) ?? null;
 
+    // Round the two parts the same way the importer does before adding
+    // them. Rounding the sum instead drifts by a fillah, which would mark
+    // every product as "changed" on every sync — a report that always
+    // cries wolf is one nobody reads.
     const costAfter =
       itemUsd === null
         ? null
-        : money(itemUsd * options.fxRate + (freight ? freight.usd * options.fxRate : 0));
+        : money(
+            money(itemUsd * options.fxRate) +
+              (freight ? money(freight.usd * options.fxRate) : 0),
+          );
     const stockAfter = stockStatusFor(stockCount);
 
     const costMoved = costAfter !== null && Math.abs(costAfter - costBefore) >= 0.01;
