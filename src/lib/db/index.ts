@@ -26,6 +26,8 @@ import "server-only";
 
 import * as localStore from "./local-store";
 import * as supabaseStore from "./supabase-store";
+import { describeServiceKey } from "./supabase-store";
+export { describeServiceKey };
 
 export type {
   CjStoredAuth,
@@ -75,13 +77,20 @@ export interface IntegrationStatus {
 
 /** Drives the admin "what still needs configuring" panel. Reports facts only. */
 export function integrationStatuses(): IntegrationStatus[] {
+  // A service-role key that is not one fails at checkout, not at start-up.
+  // Saying so here turns a 500 on the till into a sentence on this screen.
+  const keyCheck = isSupabaseConfigured() ? describeServiceKey() : null;
+  const keyProblem = keyCheck && !keyCheck.ok ? keyCheck.detail : null;
+
   return [
     {
       key: "database",
       label: "Database (Supabase)",
-      configured: isSupabaseConfigured(),
+      configured: isSupabaseConfigured() && !keyProblem,
       detail: isSupabaseConfigured()
-        ? "Connected. Orders and customers are persisted to Supabase."
+        ? keyProblem
+          ? `Supabase is configured but the key is wrong, so every write will be refused. ${keyProblem}`
+          : "Connected. Orders and customers are persisted to Supabase."
         : storageIsEphemeral()
           ? "Not configured, and this host has no writable disk. The JSON store is in temporary storage: orders, admin edits and imports are LOST when the instance restarts, and two visitors can be served different data. Fine for a preview link, never for real orders."
           : storageInsideApp()

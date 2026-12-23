@@ -49,6 +49,62 @@ function client(): SupabaseClient {
   return cached;
 }
 
+/**
+ * What kind of key is in SUPABASE_SERVICE_ROLE_KEY.
+ *
+ * Getting this wrong is the easy mistake: the Supabase API page shows
+ * several keys together and only one of them bypasses row level
+ * security. The wrong one does not fail at startup — it fails later,
+ * when a customer checks out, as "new row violates row-level security
+ * policy". That is a 500 on the till.
+ *
+ * The key says what it is without a network call: a modern secret key is
+ * prefixed, a legacy one is a JWT whose payload carries its role. So the
+ * admin can report the problem in a sentence instead of leaving it to be
+ * discovered by a shopper.
+ */
+export type SupabaseKeyKind =
+  | { ok: true; kind: "secret" | "service_role" }
+  | { ok: false; kind: string; detail: string };
+
+export function describeServiceKey(): SupabaseKeyKind {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? "";
+  if (!key) {
+    return { ok: false, kind: "missing", detail: "SUPABASE_SERVICE_ROLE_KEY is not set." };
+  }
+  if (key.startsWith("sb_secret_")) return { ok: true, kind: "secret" };
+  if (key.startsWith("sb_publishable_")) {
+    return {
+      ok: false,
+      kind: "publishable",
+      detail:
+        "This is the publishable key, which is meant for browsers and obeys row level security. Writes will be refused. Use the service_role key, or create a secret key (sb_secret_…) in Supabase → Project Settings → API keys.",
+    };
+  }
+  // A legacy key is a JWT: header.payload.signature, payload base64url.
+  const parts = key.split(".");
+  if (parts.length === 3) {
+    try {
+      const payload = JSON.parse(
+        Buffer.from(parts[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"),
+      ) as { role?: string };
+      if (payload.role === "service_role") return { ok: true, kind: "service_role" };
+      return {
+        ok: false,
+        kind: payload.role ?? "unknown",
+        detail: `This key's role is "${payload.role ?? "unknown"}", not service_role. It obeys row level security, so writes will be refused. Copy the service_role key from Supabase → Project Settings → API keys.`,
+      };
+    } catch {
+      return { ok: false, kind: "unreadable", detail: "The key looks like a JWT but could not be read." };
+    }
+  }
+  return {
+    ok: false,
+    kind: "unrecognised",
+    detail: "This does not look like a Supabase service_role or secret key.",
+  };
+}
+
 /** Throws with the table named, so a failure says where it happened. */
 function orThrow<T>(
   what: string,
