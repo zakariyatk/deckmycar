@@ -11,6 +11,7 @@ import {
   cjListRows,
   cjProductDetail,
   cjSearchProducts,
+  cjVariantStock,
   isCjConfigured,
 } from "../suppliers/cj/client";
 import { cjProductToRow, parseCjPrice, tidyTitle } from "../suppliers/cj/map";
@@ -690,11 +691,23 @@ export async function cjPanelAction(
     if (!pid) return { phase: "idle", error: "No product was chosen." };
     try {
       const detail = await cjProductDetail(pid);
+
+      // /product/query carries no inventory on this account, so ask the
+      // stock endpoint, and fall back to the figure the search listing
+      // already showed. Without this the row would claim a stock level
+      // nobody confirmed.
+      const vid = detail.variants?.[0]?.vid;
+      const listedStock = Number(str(formData, "inventory"));
+      const knownStock =
+        (vid ? await cjVariantStock(vid) : null) ??
+        (Number.isFinite(listedStock) && str(formData, "inventory") !== "" ? listedStock : null);
+
       const { row, notes } = cjProductToRow(detail, {
         category,
         fxRate,
         markup,
         fallbackBrand: settings.businessName,
+        knownStock,
       });
       const clean = Object.fromEntries(Object.entries(row).filter(([, v]) => v !== ""));
       return {

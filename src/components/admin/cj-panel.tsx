@@ -161,6 +161,11 @@ export function CjPanel({
                         <form action={action}>
                           <input type="hidden" name="intent" value="prepare" />
                           <input type="hidden" name="pid" value={hit.pid} />
+                          <input
+                            type="hidden"
+                            name="inventory"
+                            value={hit.inventory ?? ""}
+                          />
                           <input type="hidden" name="keyword" value={state.keyword ?? ""} />
                           <input type="hidden" name="category" value={state.category ?? ""} />
                           <Button type="submit" variant="ghost" size="sm" disabled={pending}>

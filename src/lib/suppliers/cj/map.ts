@@ -35,6 +35,12 @@ export interface CjMapOptions {
   fallbackBrand: string;
   /** Which variant to list, when a product has several. */
   variantVid?: string;
+  /**
+   * Stock from a source the detail response does not carry: CJ's stock
+   * endpoint, or the figure the catalogue listing showed. Null means
+   * nobody could tell us.
+   */
+  knownStock?: number | null;
 }
 
 /** Rounds to 2dp, the way money should be. */
@@ -79,8 +85,17 @@ export function variantStock(variant: CjVariant | undefined): number | null {
   return Number.isFinite(total) ? total : null;
 }
 
+/**
+ * Unknown stock is NOT in stock.
+ *
+ * It used to default to in_stock, which quietly turned "CJ did not say"
+ * into a promise to the customer. A product nobody can confirm is listed
+ * as out of stock: visible, not orderable, and flagged for the operator to
+ * check. Wrong in the direction that costs a sale rather than a refund and
+ * a bad review.
+ */
 function stockStatus(count: number | null): string {
-  if (count === null) return "in_stock";
+  if (count === null) return "out_of_stock";
   if (count <= 0) return "out_of_stock";
   if (count < 10) return "low_stock";
   return "in_stock";
@@ -140,9 +155,17 @@ export function cjProductToRow(
     );
   }
 
-  const stock = variantStock(variant);
+  const stock = variantStock(variant) ?? options.knownStock ?? null;
   if (stock === null) {
-    notes.push("CJ gave no stock figure, so this is listed as in stock. Verify before promoting it.");
+    notes.push(
+      "CJ would not give a stock figure for this product, so it is listed as OUT OF STOCK. That is deliberate: an unconfirmed product should not be orderable. Check with the supplier, then change it in the product editor.",
+    );
+  } else if (stock <= 0) {
+    notes.push("CJ reports no stock. Listed as out of stock.");
+  } else if (stock < 10) {
+    notes.push(
+      `CJ reports only ${stock} in stock, so this is listed as low stock. A dropshipped product can sell out between your order and theirs.`,
+    );
   }
 
   const images = (detail.productImageSet ?? [])

@@ -242,6 +242,43 @@ export async function cjProductDetail(pid: string): Promise<CjProductDetail> {
   return request<CjProductDetail>("/product/query", { query: { pid } });
 }
 
+/**
+ * Stock for one variant, from CJ's dedicated endpoint.
+ *
+ * /product/query does not carry inventory on every account — it comes back
+ * with no `inventories` at all, even for products the catalogue listing
+ * says are in stock. Asking here is the difference between knowing and
+ * assuming, and assuming is how a shop sells what it cannot ship.
+ *
+ * Returns null when CJ will not say, which the caller must treat as
+ * unknown rather than as available.
+ */
+export async function cjVariantStock(vid: string): Promise<number | null> {
+  try {
+    const data = await request<unknown>("/product/stock/queryByVid", { query: { vid } });
+    const rows = Array.isArray(data) ? data : [data];
+    let total = 0;
+    let sawNumber = false;
+    for (const row of rows) {
+      if (!row || typeof row !== "object") continue;
+      const r = row as Record<string, unknown>;
+      for (const key of ["totalInventoryNum", "storageNum", "cjInventory", "totalInventory"]) {
+        const v = r[key];
+        if (typeof v === "number" && Number.isFinite(v)) {
+          total += v;
+          sawNumber = true;
+          break;
+        }
+      }
+    }
+    return sawNumber ? total : null;
+  } catch {
+    // A stock lookup that fails must not fail the whole import; the caller
+    // treats null as unknown and says so.
+    return null;
+  }
+}
+
 /* --- Orders -------------------------------------------------------------- */
 
 /**
