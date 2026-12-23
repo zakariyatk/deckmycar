@@ -13,8 +13,12 @@ import "server-only";
    ========================================================================= */
 
 export * from "./local-store";
-import { storageIsEphemeral } from "./store-path";
-export { storageIsEphemeral };
+import {
+  storageInsideApp,
+  storageIsEphemeral,
+  storageLocation,
+} from "./store-path";
+export { storageInsideApp, storageIsEphemeral, storageLocation };
 
 /**
  * True only when all three Supabase env vars are present. The service role
@@ -55,7 +59,9 @@ export function integrationStatuses(): IntegrationStatus[] {
         ? "Connected. Orders and customers are persisted to Supabase."
         : storageIsEphemeral()
           ? "Not configured, and this host has no writable disk. The JSON store is in temporary storage: orders, admin edits and imports are LOST when the instance restarts, and two visitors can be served different data. Fine for a preview link, never for real orders."
-          : "Not configured. Running on the local JSON store — development only, not safe for real orders.",
+          : storageInsideApp()
+            ? `Not configured. The JSON store is writing to ${storageLocation()}, which is INSIDE the application folder — the next deploy replaces that folder and takes your orders with it. Set DMC_STORE_DIR to a path outside the app.`
+            : `Not configured. The JSON store is writing to ${storageLocation()}, outside the application folder, so it survives a deploy. Still a single file with no backups: move to Supabase before taking real money.`,
     },
     {
       key: "payments",

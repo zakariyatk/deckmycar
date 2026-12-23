@@ -75,3 +75,21 @@ export function storeLocation(): StoreLocation {
 export function storageIsEphemeral(): boolean {
   return storeLocation().ephemeral;
 }
+
+/**
+ * True when the store sits inside the application directory, where a
+ * git-based deploy replaces the folder and takes the orders with it. The
+ * admin says so, because the failure is silent otherwise: everything works
+ * until the next deploy, and then the orders are simply gone.
+ */
+export function storageInsideApp(): boolean {
+  const { root, ephemeral } = storeLocation();
+  if (ephemeral) return false;
+  const rel = path.relative(process.cwd(), root);
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+/** Where the store is actually writing. Shown in the admin. */
+export function storageLocation(): string {
+  return storeLocation().root;
+}
