@@ -114,8 +114,20 @@ export function CjPanel({
 
         {state.phase === "results" && state.results ? (
           state.results.length === 0 ? (
-            <p className="text-[13px] text-muted">
-              CJ returned nothing for “{state.keyword}”. Try a broader term.
+            <p className="text-[13px] leading-relaxed text-muted">
+              {state.totalRecords && state.totalRecords > 0 ? (
+                <>
+                  CJ reports {state.totalRecords} matches for “{state.keyword}” but
+                  returned no rows this code could read. That is a bug here, not a bad
+                  search — please report it rather than trying another term.
+                </>
+              ) : (
+                <>
+                  CJ returned nothing for “{state.keyword}”. Try a broader term — their
+                  catalogue indexes supplier wording, so “camera” often finds what “dash
+                  cam” misses.
+                </>
+              )}
             </p>
           ) : (
             <div className="max-h-[460px] overflow-auto rounded-xl border border-line">

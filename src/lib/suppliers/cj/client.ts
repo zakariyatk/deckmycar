@@ -2,6 +2,7 @@ import "server-only";
 
 import type {
   CjCreateOrderRequest,
+  CjListProduct,
   CjCreateOrderResponse,
   CjEnvelope,
   CjListResponse,
@@ -192,6 +193,12 @@ export async function cjSearchProducts(options: {
   keyword?: string;
   page?: number;
   size?: number;
+  /**
+   * Warehouse country. Left unset on purpose when searching: CJ filters
+   * the catalogue to products stocked in that country, and there is no CJ
+   * warehouse in Qatar, so passing "QA" returns nothing at all. Shipping
+   * destination is a question for the order, not the search.
+   */
   countryCode?: string;
 }): Promise<CjListResponse> {
   return request<CjListResponse>("/product/listV2", {
@@ -202,6 +209,33 @@ export async function cjSearchProducts(options: {
       countryCode: options.countryCode,
     },
   });
+}
+
+/**
+ * Pulls the product rows out of a list response.
+ *
+ * CJ's documented shape is data.content[].productList[], but the field
+ * names differ between endpoint versions and accounts. Reading several
+ * shapes means a working search is not reported as "no results" because
+ * the payload was nested one level differently than the docs said.
+ */
+export function cjListRows(list: CjListResponse | null): CjListProduct[] {
+  if (!list) return [];
+  const fromContent = (list.content ?? []).flatMap((c) => c.productList ?? []);
+  if (fromContent.length > 0) return fromContent;
+
+  const loose = list as unknown as {
+    list?: CjListProduct[];
+    productList?: CjListProduct[];
+    content?: CjListProduct[];
+  };
+  if (Array.isArray(loose.list)) return loose.list;
+  if (Array.isArray(loose.productList)) return loose.productList;
+  // content is sometimes the array itself rather than a wrapper.
+  if (Array.isArray(loose.content) && loose.content.some((c) => "id" in c || "pid" in c)) {
+    return loose.content as CjListProduct[];
+  }
+  return [];
 }
 
 export async function cjProductDetail(pid: string): Promise<CjProductDetail> {

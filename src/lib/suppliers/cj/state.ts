@@ -30,6 +30,8 @@ export interface CjPanelState {
   keyword?: string;
   category?: CategorySlug;
   results?: CjSearchHit[];
+  /** What CJ said it matched, which may exceed what it returned. */
+  totalRecords?: number | null;
   /**
    * A prepared product as an import document, ready for the ordinary
    * preview. Held as text because that is exactly what the operator would

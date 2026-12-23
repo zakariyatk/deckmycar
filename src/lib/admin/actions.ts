@@ -7,7 +7,12 @@ import { invalidateOverrides } from "../catalog-store";
 import { internalProductById, internalProducts } from "../catalog";
 import { buildImportPlan, type ExistingCatalogue } from "../import/products";
 import { serialisePlan, type ImportFormState } from "../import/plan";
-import { cjProductDetail, cjSearchProducts, isCjConfigured } from "../suppliers/cj/client";
+import {
+  cjListRows,
+  cjProductDetail,
+  cjSearchProducts,
+  isCjConfigured,
+} from "../suppliers/cj/client";
 import { cjProductToRow, parseCjPrice, tidyTitle } from "../suppliers/cj/map";
 import type { CjPanelState } from "../suppliers/cj/state";
 import { CATEGORIES } from "@/data/categories";
@@ -714,13 +719,18 @@ export async function cjPanelAction(
   }
 
   try {
-    const list = await cjSearchProducts({ keyword, size: 20, countryCode: "QA" });
-    const found = (list.content ?? []).flatMap((c) => c.productList ?? []);
+    // No countryCode: it filters to products warehoused in that country,
+    // and there is no CJ warehouse in Qatar, so "QA" matches nothing.
+    const list = await cjSearchProducts({ keyword, size: 20 });
+    const found = cjListRows(list);
     return {
       phase: "results",
       keyword,
       category,
       error: null,
+      // CJ's own count, so an empty screen can be told apart from a
+      // response this code failed to read.
+      totalRecords: typeof list?.totalRecords === "number" ? list.totalRecords : null,
       results: found.slice(0, 20).map((p) => {
         const raw = parseCjPrice(p.sellPrice);
         return {
