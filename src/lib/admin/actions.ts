@@ -19,6 +19,7 @@ import {
   isCjConfigured,
 } from "../suppliers/cj/client";
 import { buildCjOrder } from "../suppliers/cj/fulfil";
+import { cjSyncable, syncCjProducts } from "../suppliers/cj/sync";
 import { cjProductToRow, parseCjPrice, tidyTitle } from "../suppliers/cj/map";
 import type { CjPanelState } from "../suppliers/cj/state";
 import { CATEGORIES } from "@/data/categories";
@@ -29,6 +30,7 @@ import {
   deleteImportedProduct,
   findOrderById,
   listDiscounts,
+  listImportedProducts,
   removeSubscriber,
   saveBanner,
   readSettings,
@@ -678,6 +680,60 @@ export async function cjPanelAction(
       phase: "idle",
       error:
         "CJdropshipping is not configured. Set CJ_API_KEY in the server environment and restart the app.",
+    };
+  }
+
+  // Sync re-checks products already imported, so it needs no category.
+  if (str(formData, "intent") === "sync") {
+    const settings = await readSettings();
+    const imported = await listImportedProducts();
+    const syncable = cjSyncable(imported);
+
+    if (syncable.length === 0) {
+      return {
+        phase: "idle",
+        error: "No CJ products to check. Import one first.",
+      };
+    }
+
+    const { report, updated } = await syncCjProducts(syncable, {
+      fxRate: Number(process.env.CJ_FX_TO_QAR ?? "1") || 1,
+      destCountryCode: settings.defaultCountry || "QA",
+    });
+
+    // Only the products we re-checked are written back; anything imported
+    // from elsewhere is left exactly as it was.
+    const byId = new Map(updated.map((p) => [p.id, p]));
+    await saveImportedProducts(
+      imported.map((p) => byId.get(p.id) ?? p),
+      "replace",
+    );
+    invalidateOverrides();
+    revalidatePath("/", "layout");
+
+    return {
+      phase: "synced",
+      notice:
+        report.changed === 0 && report.missing === 0
+          ? `Checked ${report.checked} product${report.checked === 1 ? "" : "s"}. Nothing has changed at CJ.`
+          : `Checked ${report.checked}. ${report.changed} changed, ${report.missing} no longer found.`,
+      sync: {
+        checked: report.checked,
+        changed: report.changed,
+        underwater: report.underwater,
+        missing: report.missing,
+        rows: report.changes.map((c) => ({
+          name: c.name,
+          found: c.found,
+          costBefore: c.costBefore,
+          costAfter: c.costAfter,
+          stockBefore: c.stockBefore,
+          stockAfter: c.stockAfter,
+          price: c.price,
+          underwater: c.underwater,
+          note: c.note,
+        })),
+      },
     };
   }
 

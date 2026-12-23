@@ -23,8 +23,21 @@ export interface CjSearchHit {
   inventory: number | null;
 }
 
+/** One line of a sync report, as the screen shows it. */
+export interface CjSyncRow {
+  name: string;
+  found: boolean;
+  costBefore: number;
+  costAfter: number | null;
+  stockBefore: string;
+  stockAfter: string | null;
+  price: number;
+  underwater: boolean;
+  note: string | null;
+}
+
 export interface CjPanelState {
-  phase: "idle" | "results" | "prepared";
+  phase: "idle" | "results" | "prepared" | "synced";
   error?: string | null;
   notice?: string | null;
   keyword?: string;
@@ -40,6 +53,14 @@ export interface CjPanelState {
   document?: string;
   /** Things worth knowing about the prepared row before importing it. */
   notes?: string[];
+  /** What a sync found and applied. */
+  sync?: {
+    checked: number;
+    changed: number;
+    underwater: number;
+    missing: number;
+    rows: CjSyncRow[];
+  };
 }
 
 export const CJ_PANEL_IDLE: CjPanelState = { phase: "idle" };

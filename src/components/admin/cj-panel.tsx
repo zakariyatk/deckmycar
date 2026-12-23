@@ -82,6 +82,90 @@ export function CjPanel({
           </div>
         ) : null}
 
+        <form
+          action={action}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-2 bg-ink-2 px-4 py-3"
+        >
+          <input type="hidden" name="intent" value="sync" />
+          <input type="hidden" name="category" value="car-electronics" />
+          <p className="max-w-[46ch] text-[12.5px] leading-relaxed text-muted">
+            Re-check what CJ charges and what it has. Stock and supplier cost are
+            updated; your selling prices are never touched.
+          </p>
+          <Button type="submit" variant="ghost" size="sm" disabled={pending}>
+            {pending ? "Checking…" : "Sync from CJ"}
+          </Button>
+        </form>
+
+        {state.phase === "synced" && state.sync ? (
+          <div className="space-y-3">
+            {state.sync.underwater > 0 ? (
+              <div className="rounded-xl border border-bad/30 bg-bad/10 px-4 py-3 text-[13px] leading-relaxed text-bad">
+                {state.sync.underwater} product
+                {state.sync.underwater === 1 ? " now costs" : "s now cost"} more to buy and
+                ship than you are charging. Your prices were left alone — that is your
+                decision — but selling at these prices loses money on every order.
+              </div>
+            ) : null}
+
+            {state.sync.rows.length > 0 ? (
+              <div className="overflow-auto rounded-xl border border-line">
+                <Table>
+                  <thead>
+                    <tr>
+                      <Th>Product</Th>
+                      <Th align="end">Cost was</Th>
+                      <Th align="end">Cost now</Th>
+                      <Th align="end">Your price</Th>
+                      <Th>Stock</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {state.sync.rows.map((row) => (
+                      <tr key={row.name}>
+                        <Td>
+                          <div className={row.underwater ? "text-bad" : "text-fg"}>
+                            {row.name}
+                          </div>
+                          {row.note ? (
+                            <div className="mt-0.5 text-[11.5px] leading-snug text-warn">
+                              {row.note}
+                            </div>
+                          ) : null}
+                          {!row.found ? (
+                            <div className="mt-0.5 text-[11.5px] text-bad">
+                              Not found at CJ.
+                            </div>
+                          ) : null}
+                        </Td>
+                        <Td align="end" className="whitespace-nowrap text-muted">
+                          {money(row.costBefore)}
+                        </Td>
+                        <Td align="end" className="whitespace-nowrap">
+                          {row.costAfter === null ? "—" : money(row.costAfter)}
+                        </Td>
+                        <Td align="end" className="whitespace-nowrap text-muted">
+                          {money(row.price)}
+                        </Td>
+                        <Td className="whitespace-nowrap text-[12px]">
+                          {row.stockAfter && row.stockAfter !== row.stockBefore ? (
+                            <>
+                              <span className="text-faint">{row.stockBefore}</span> →{" "}
+                              <span className="text-fg">{row.stockAfter}</span>
+                            </>
+                          ) : (
+                            <span className="text-faint">{row.stockBefore}</span>
+                          )}
+                        </Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         <form action={action} className="grid gap-3 sm:grid-cols-[1fr_200px_auto] sm:items-end">
           <input type="hidden" name="intent" value="search" />
           <Field label="Search CJ's catalogue" htmlFor="cj-keyword">

@@ -238,8 +238,18 @@ export function cjListRows(list: CjListResponse | null): CjListProduct[] {
   return [];
 }
 
-export async function cjProductDetail(pid: string): Promise<CjProductDetail> {
-  return request<CjProductDetail>("/product/query", { query: { pid } });
+/**
+ * One product's detail, by CJ product id or by variant SKU.
+ *
+ * Sync needs the SKU form: an imported product stores the supplier SKU,
+ * not CJ's internal product id, so that is the only handle we still hold
+ * weeks after the import.
+ */
+export async function cjProductDetail(
+  lookup: string | { pid?: string; variantSku?: string; productSku?: string },
+): Promise<CjProductDetail> {
+  const query = typeof lookup === "string" ? { pid: lookup } : lookup;
+  return request<CjProductDetail>("/product/query", { query });
 }
 
 /**

@@ -20,14 +20,41 @@ Written against the published API 2.0 documentation:
 - Places the supplier order from **Admin → Orders → (an order) → Supplier
   fulfilment**, with the customer's address.
 
+- Re-checks cost and stock against CJ on demand: **Sync from CJ**, on the
+  import screen.
+
 **Not built yet:**
 
-- **Price and stock sync.** Nothing notices when CJ changes a price or runs
-  out. Re-check your costs regularly until this exists. Note that the app
-  sleeps after five minutes of no traffic on this host, so sync will have
-  to be a button or an external scheduler, not a background job.
 - **Tracking numbers.** CJ has `/logistic/trackInfo`; nothing reads it yet,
   so a tracking reference is still typed in by hand.
+- **Anything automatic.** This host stops the app after five minutes
+  without traffic, so a background job would simply never run. Sync is a
+  button. If you want it scheduled, point an external cron at the site to
+  keep it awake and press the button yourself — or move to a host that
+  does not sleep.
+
+## Sync
+
+**Admin → Products → Import → Sync from CJ** re-checks every imported CJ
+product and shows what moved.
+
+What it changes, and what it will not:
+
+- **Stock is applied.** If CJ has none, the product stops being orderable.
+  Leaving that wrong sells something that cannot ship.
+- **Supplier cost is applied**, including a fresh shipping quote. It is
+  what CJ charges; our opinion does not come into it.
+- **Your selling price is never touched.** An integration that re-prices a
+  shop overnight is one nobody can trust. Where the new landed cost has
+  overtaken your price, the report says so in red and leaves the decision
+  with you.
+
+A product CJ no longer returns is reported as missing rather than quietly
+left alone: delisting is how a catalogue starts advertising things that
+cannot be bought.
+
+Run it before any push of marketing, and after any long gap. Supplier
+prices move, and freight moves more.
 
 ## Fulfilment
 
