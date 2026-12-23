@@ -77,8 +77,9 @@ export default async function ShippingPolicyPage() {
           ))}
         </UL>
         <P>
-          Timeframes are working days (Sunday to Thursday) and start the day after your
-          order is confirmed. They exclude Fridays, Saturdays and public holidays.
+          These windows are the <strong className="text-fg">total</strong> time from your
+          order being confirmed to it reaching your door, in calendar days. They are not a
+          courier figure with the supplier&apos;s handling time hidden behind them.
         </P>
       </Section>
 
@@ -98,15 +99,20 @@ export default async function ShippingPolicyPage() {
         </Section>
       )}
 
-      <Section heading="How long dispatch takes">
+      <Section heading="Why it takes weeks, not days">
         <P>
-          Our products are supplied by partner warehouses rather than held in our own
-          stock. For most items that means an additional handling period before the
-          courier collects — the estimate on each product page is the supplier&apos;s own
-          stated dispatch window, and the delivery estimate above runs from collection.
+          We do not hold stock. Each order is placed with our supplier at the moment you
+          place it with us, and the item ships from their warehouse overseas. Most of the
+          wait is international transit and customs clearance, not the final delivery
+          inside Qatar.
         </P>
         <P>
-          If an item is going to take materially longer than the estimate, we will
+          We would rather say that plainly than quote a few days and leave you wondering
+          where your order is. If you need something urgently, this is not the right shop
+          for that particular purchase, and we would rather you knew before paying.
+        </P>
+        <P>
+          If an item is going to take materially longer than the window above, we will
           contact you on the number you gave at checkout and offer to wait, swap the item
           or cancel for a full refund.
         </P>

@@ -17,7 +17,7 @@ import {
 import { AlertIcon, CartIcon, CheckIcon, InfoIcon, ShieldIcon } from "@/components/ui/icons";
 import { money } from "@/lib/format";
 import { computeTotals } from "@/lib/cart-math";
-import { QATAR_AREAS, zoneForArea } from "@/lib/settings";
+import { QATAR_AREAS, zoneEta, zoneForArea } from "@/lib/settings";
 import { rememberOrder } from "@/lib/order-history";
 import type { DiscountCode, PaymentMethod } from "@/lib/types";
 import { appPath } from "@/lib/base-path";
@@ -382,8 +382,14 @@ export default function CheckoutPage() {
             {zone ? (
               <p className="mt-4 flex items-center gap-2 text-[12.5px] text-muted">
                 <CheckIcon width={15} height={15} className="text-ok" />
-                {locale === "ar" ? zone.nameAr : zone.name} · {zone.etaDays} ·{" "}
+                {locale === "ar" ? zone.nameAr : zone.name} · {zoneEta(zone, locale)} ·{" "}
                 <span className="text-gold">{money(zone.feeQar, locale)}</span>
+              </p>
+            ) : null}
+
+            {zone ? (
+              <p className="mt-1.5 text-[12px] leading-relaxed text-faint">
+                {dict.checkout.shipsFromSupplier}
               </p>
             ) : null}
           </Fieldset>

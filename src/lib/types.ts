@@ -264,7 +264,10 @@ export interface DeliveryZone {
   name: string;
   nameAr: string;
   feeQar: number;
+  /** Delivery window shown to customers, e.g. "2–4 weeks". */
   etaDays: string;
+  /** The same window in Arabic. Falls back to etaDays when blank. */
+  etaDaysAr: string;
 }
 
 export interface StoreSettings {

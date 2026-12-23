@@ -429,6 +429,7 @@ export async function saveDeliveryZonesAction(formData: FormData) {
     nameAr: String(formData.getAll("zoneNameAr")[i] ?? "").trim(),
     feeQar: Number(formData.getAll("zoneFee")[i] ?? 0),
     etaDays: String(formData.getAll("zoneEta")[i] ?? "").trim(),
+    etaDaysAr: String(formData.getAll("zoneEtaAr")[i] ?? "").trim(),
   }));
 
   for (const z of zones) {

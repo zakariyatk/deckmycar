@@ -264,6 +264,7 @@ export default async function AdminSettingsPage({
                   <Th>Zone (Arabic)</Th>
                   <Th align="end">Fee (QAR)</Th>
                   <Th>Delivery window</Th>
+                  <Th>Window (Arabic)</Th>
                 </tr>
               </thead>
               <tbody>
@@ -290,8 +291,16 @@ export default async function AdminSettingsPage({
                       <Input
                         name="zoneEta"
                         defaultValue={z.etaDays}
-                        placeholder="e.g. 2–4 days"
+                        placeholder="e.g. 2–4 weeks"
                         required
+                      />
+                    </Td>
+                    <Td>
+                      <Input
+                        name="zoneEtaAr"
+                        defaultValue={z.etaDaysAr}
+                        placeholder="٢–٤ أسابيع"
+                        dir="rtl"
                       />
                     </Td>
                   </tr>

@@ -145,6 +145,8 @@ export const dictionary = {
       unit: "Apartment / Villa / Office (optional)",
       instructions: "Delivery instructions (optional)",
       instructionsHint: "Landmarks, gate colour, best time to deliver.",
+      shipsFromSupplier:
+        "Total time to your door. We order from our supplier when you order, and the item ships from overseas.",
       cod: "Cash on Delivery",
       codBody: "Pay the driver in cash when your order arrives.",
       card: "Debit / Credit Card",
@@ -402,6 +404,8 @@ export const dictionary = {
       unit: "شقة / فيلا / مكتب (اختياري)",
       instructions: "تعليمات التوصيل (اختياري)",
       instructionsHint: "معالم قريبة، لون البوابة، أفضل وقت للتوصيل.",
+      shipsFromSupplier:
+        "المدة الإجمالية حتى باب منزلك. نطلب المنتج من المورّد عند طلبك، ويُشحن من الخارج.",
       cod: "الدفع عند الاستلام",
       codBody: "ادفع نقداً للسائق عند وصول طلبك.",
       card: "بطاقة ائتمان / خصم",

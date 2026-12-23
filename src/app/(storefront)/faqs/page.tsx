@@ -54,9 +54,9 @@ function faqs(settings: StoreSettings): Faq[] {
     },
     {
       q: "How long will my order take?",
-      a: `Delivery estimates run from the day after your order is confirmed and are quoted in working days, Sunday to Thursday. ${zones
+      a: `We do not hold stock: each order is placed with our supplier when you order it, and ships from their warehouse overseas. The windows below are the total time from your order being confirmed to it arriving, not just the final leg inside Qatar. ${zones
         .map((z) => `${z.name}: ${z.etaDays}`)
-        .join(". ")}. Items are prepared by our supplier partners first, so each product page also shows the supplier's own dispatch window.`,
+        .join(". ")}. If an item is going to take materially longer, we contact you and offer to wait, swap it or cancel for a full refund.`,
     },
     {
       q: "Can I pay cash on delivery?",

@@ -23,6 +23,7 @@ import { breadcrumbJsonLd, productJsonLd } from "@/lib/seo";
 import { formatDate, money } from "@/lib/format";
 import { catalogueSlugs } from "@/lib/catalog-store";
 import { CATEGORY_BY_SLUG } from "@/data/categories";
+import { zoneEta } from "@/lib/settings";
 
 export function generateStaticParams() {
   return catalogueSlugs().map((slug) => ({ slug }));
@@ -238,7 +239,7 @@ export default async function ProductPage({
                       <p className="text-[13.5px] text-fg">
                         {locale === "ar" ? z.nameAr : z.name}
                       </p>
-                      <p className="mt-0.5 text-[12px] text-faint">{z.etaDays}</p>
+                      <p className="mt-0.5 text-[12px] text-faint">{zoneEta(z, locale)}</p>
                     </div>
                     <p className="shrink-0 font-display text-[13.5px] text-gold">
                       {money(z.feeQar, locale)}

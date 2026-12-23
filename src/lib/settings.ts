@@ -1,4 +1,4 @@
-import type { StoreSettings } from "./types";
+import type { DeliveryZone, StoreSettings } from "./types";
 
 /**
  * Default store configuration.
@@ -38,27 +38,41 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   // Null = no free-delivery claim anywhere on the site.
   freeDeliveryThreshold: null,
 
+  /*
+   * Delivery windows are TOTAL time from order to doorstep, because that is
+   * how a customer reads them. Items ship per order from an overseas
+   * supplier, so most of that time is international transit and the gap
+   * between zones is small.
+   *
+   * These are conservative defaults for a parcel from China to Qatar.
+   * Replace them with your courier's real figures in Admin → Settings
+   * before taking real orders: a window you miss costs far more than a
+   * long one you meet.
+   */
   deliveryZones: [
     {
       id: "doha",
       name: "Doha & surrounding areas",
       nameAr: "الدوحة والمناطق المحيطة",
       feeQar: 20,
-      etaDays: "2–4 working days",
+      etaDays: "2–4 weeks",
+      etaDaysAr: "٢–٤ أسابيع",
     },
     {
       id: "greater-qatar",
       name: "Al Rayyan, Al Wakrah, Umm Salal, Al Khor",
       nameAr: "الريان، الوكرة، أم صلال، الخور",
       feeQar: 25,
-      etaDays: "3–5 working days",
+      etaDays: "2–4 weeks",
+      etaDaysAr: "٢–٤ أسابيع",
     },
     {
       id: "outer",
       name: "Al Shamal, Al Shahaniya, Dukhan, Mesaieed",
       nameAr: "الشمال، الشحانية، دخان، مسيعيد",
       feeQar: 35,
-      etaDays: "4–7 working days",
+      etaDays: "3–5 weeks",
+      etaDaysAr: "٣–٥ أسابيع",
     },
   ],
 
@@ -132,4 +146,14 @@ export function zoneForArea(area: string, settings: StoreSettings) {
     );
   }
   return settings.deliveryZones.find((z) => z.id === "doha") ?? settings.deliveryZones[0];
+}
+
+/**
+ * The delivery window in the reader's language. Arabic falls back to the
+ * English string when no Arabic one has been set, so a zone added in the
+ * admin never shows an empty estimate.
+ */
+export function zoneEta(zone: DeliveryZone, locale: string): string {
+  if (locale === "ar") return zone.etaDaysAr?.trim() || zone.etaDays;
+  return zone.etaDays;
 }
