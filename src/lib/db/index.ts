@@ -66,7 +66,7 @@ export function integrationStatuses(): IntegrationStatus[] {
           ? "Not configured, and this host has no writable disk. The JSON store is in temporary storage: orders, admin edits and imports are LOST when the instance restarts, and two visitors can be served different data. Fine for a preview link, never for real orders."
           : storageInsideApp()
             ? `Not configured. The JSON store is writing to ${storageLocation()}, which is INSIDE the application folder — the next deploy replaces that folder and takes your orders with it. Set DMC_STORE_DIR to a path outside the app.`
-            : `Not configured. The JSON store is writing to ${storageLocation()}, outside the application folder, so it survives a deploy. Still a single file with no backups: move to Supabase before taking real money.`,
+            : `Not configured. The JSON store is writing to ${storageLocation()}, outside the application folder, so it survives a deploy, and the previous 10 versions are kept beside it. Those copies are on the same disk, so they cover a bad import, not a lost server: move to Supabase before taking real money.`,
     },
     {
       key: "payments",
