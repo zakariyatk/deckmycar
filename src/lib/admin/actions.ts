@@ -997,7 +997,10 @@ export async function refreshCjOrderAction(formData: FormData) {
 
   const changes: string[] = [];
   if (cjStatus && cjStatus !== order.supplierOrder.status) {
-    changes.push(`status ${order.supplierOrder.status ?? "unknown"} → ${cjStatus}`);
+    // CJ returns "" rather than null when it has not set a status yet, so
+    // ?? alone leaves a gap in the sentence where a word should be.
+    const was = order.supplierOrder.status?.trim() || "unknown";
+    changes.push(`status ${was} → ${cjStatus}`);
   }
   if (tracking && !order.trackingRef) changes.push(`tracking ${tracking}`);
   if (fulfilment !== order.fulfilment) changes.push(`fulfilment → ${fulfilment}`);
