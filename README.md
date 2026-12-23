@@ -93,3 +93,9 @@ specifically to stop the store claiming more than it can do.
 ## Licence
 
 Private and unlicensed. All rights reserved.
+
+## Listing your own products
+
+`docs/ADDING-PRODUCTS.md` walks through one product end to end: choosing it,
+pricing it, getting the photos and video, writing the copy, and importing
+it. `public/products/README.md` covers where media files live.
