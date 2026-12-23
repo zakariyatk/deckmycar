@@ -16,3 +16,8 @@ next-env.d.ts
 .env*
 deploy/bundle
 deploy/*.zip
+
+# Working files for real imports: they carry supplier names, SKUs and
+# landed costs, which must never reach a public repository.
+deploy/examples/*-rewritten.json
+deploy/imports/

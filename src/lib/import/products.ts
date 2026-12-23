@@ -77,7 +77,17 @@ const REFUSED_KEYS: Record<string, string> = {
 };
 
 /** Hosts next.config.ts allows next/image to load from. */
-export const ALLOWED_IMAGE_HOSTS = ["images.unsplash.com", "*.supabase.co"];
+/**
+ * Must mirror images.remotePatterns in next.config.ts. When the two drift,
+ * the importer warns about images that load perfectly well, or stays quiet
+ * about ones that cannot — and a warning nobody can trust is worse than
+ * none, because people learn to scroll past it.
+ */
+export const ALLOWED_IMAGE_HOSTS = [
+  "images.unsplash.com",
+  "*.supabase.co",
+  "*.cjdropshipping.com",
+];
 
 const CATEGORY_LOOKUP = new Map<string, CategorySlug>();
 for (const category of CATEGORIES) {
