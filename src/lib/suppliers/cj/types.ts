@@ -144,6 +144,28 @@ export interface CjCreateOrderResponse {
   logisticsMiss?: boolean;
 }
 
+/** GET /shopping/order/getOrderDetail — reading an order back. */
+export interface CjOrderDetail {
+  orderId?: string;
+  orderNum?: string;
+  cjOrderId?: string;
+  /**
+   * CREATED, IN_CART, UNPAID, PENDING, PROCESSING, UNSHIPPED, SHIPPED,
+   * DELIVERED or CANCELLED. UNSHIPPED is refined by subStatus.
+   */
+  orderStatus?: string;
+  subStatus?: string | null;
+  logisticName?: string | null;
+  /** The carrier's tracking reference, once there is one. */
+  trackNumber?: string | null;
+  trackingProvider?: string | null;
+  /** Carrier page, or 17track as a fallback. Null without a number. */
+  trackingUrl?: string | null;
+  orderAmount?: number;
+  currency?: string;
+  isSandbox?: boolean;
+}
+
 /* --- What this integration hands back ------------------------------------ */
 
 /** A CJ product reduced to what the import pipeline needs. */

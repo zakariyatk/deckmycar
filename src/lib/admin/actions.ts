@@ -12,6 +12,7 @@ import {
   cjCreateOrder,
   cjListRows,
   cjFreightQuote,
+  cjOrderDetail,
   cjProductDetail,
   cjSandboxMode,
   cjSearchProducts,
@@ -941,4 +942,87 @@ export async function fulfilWithCjAction(formData: FormData) {
       `CJ refused the order: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
+}
+
+/**
+ * Reads a supplier order back from CJ: its status, and the tracking
+ * number once one exists.
+ *
+ * What it writes, and what it leaves alone:
+ *
+ * - The tracking reference is filled in when CJ has one and we do not.
+ *   An existing reference is never overwritten: somebody may have typed
+ *   a better one in from an email.
+ * - Fulfilment only moves forward. CJ reporting an earlier stage than the
+ *   admin shows means a person knows something the API does not, and an
+ *   integration should not argue with them.
+ * - The customer-facing order status is not touched. What a customer is
+ *   told their order is doing stays a decision a person makes.
+ */
+export async function refreshCjOrderAction(formData: FormData) {
+  await requireAdmin();
+
+  const id = str(formData, "id");
+  const to = `/admin/orders/${id}`;
+
+  const order = await findOrderById(id);
+  if (!order) back("/admin/orders", undefined, "That order no longer exists.");
+  if (!order.supplierOrder) {
+    back(to, undefined, "This order has not been sent to CJ, so there is nothing to read back.");
+  }
+
+  const detail = await cjOrderDetail(order.supplierOrder.orderId);
+  if (!detail) {
+    back(to, undefined, "CJ did not return that order. It may have been cancelled at their end.");
+  }
+
+  const cjStatus = detail.orderStatus ?? null;
+  const tracking = detail.trackNumber?.trim() || null;
+
+  // Forward only: CREATED is behind SHIPPED, and a person who has already
+  // marked an order further along knows something CJ's API does not.
+  const RANK: Record<string, number> = {
+    not_ordered: 0,
+    ordered_from_supplier: 1,
+    supplier_shipped: 2,
+    received: 3,
+    dispatched: 4,
+  };
+  const impliedFulfilment =
+    cjStatus === "SHIPPED" || cjStatus === "DELIVERED"
+      ? "supplier_shipped"
+      : "ordered_from_supplier";
+  const fulfilment =
+    RANK[impliedFulfilment] > RANK[order.fulfilment] ? impliedFulfilment : order.fulfilment;
+
+  const changes: string[] = [];
+  if (cjStatus && cjStatus !== order.supplierOrder.status) {
+    changes.push(`status ${order.supplierOrder.status ?? "unknown"} → ${cjStatus}`);
+  }
+  if (tracking && !order.trackingRef) changes.push(`tracking ${tracking}`);
+  if (fulfilment !== order.fulfilment) changes.push(`fulfilment → ${fulfilment}`);
+
+  await updateOrder(id, {
+    fulfilment: fulfilment as FulfilmentStatus,
+    trackingRef: order.trackingRef || tracking,
+    supplierOrder: {
+      ...order.supplierOrder,
+      status: cjStatus ?? order.supplierOrder.status,
+      shippingMethod: detail.logisticName ?? order.supplierOrder.shippingMethod,
+    },
+  });
+
+  if (changes.length > 0) {
+    await appendOrderTimeline(id, order.status, `Read back from CJ: ${changes.join(", ")}.`);
+  }
+
+  revalidatePath(to);
+  back(
+    to,
+    changes.length > 0
+      ? `Updated from CJ: ${changes.join(", ")}.`
+      : `CJ still reports this order as ${cjStatus ?? "unknown"}${
+          tracking ? "" : ", with no tracking number yet"
+        }.`,
+  );
 }

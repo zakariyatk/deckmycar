@@ -3,7 +3,11 @@ import { notFound } from "next/navigation";
 import { findOrderById } from "@/lib/db";
 import { internalProductById } from "@/lib/catalog";
 import { money, formatDateTime, prettyPhone } from "@/lib/format";
-import { fulfilWithCjAction, updateOrderAction } from "@/lib/admin/actions";
+import {
+  fulfilWithCjAction,
+  refreshCjOrderAction,
+  updateOrderAction,
+} from "@/lib/admin/actions";
 import {
   Field,
   Flash,
@@ -236,7 +240,24 @@ export default async function AdminOrderDetail({
                         Shipping method: {order.supplierOrder.shippingMethod}
                       </p>
                     ) : null}
+                    {order.supplierOrder.status ? (
+                      <p className="mt-1.5 text-faint">
+                        CJ status: <span className="font-mono">{order.supplierOrder.status}</span>
+                      </p>
+                    ) : null}
                   </div>
+
+                  <form action={refreshCjOrderAction} className="flex items-center gap-3">
+                    <input type="hidden" name="id" value={order.id} />
+                    <Button type="submit" variant="ghost" size="sm">
+                      Refresh from CJ
+                    </Button>
+                    <span className="text-[11.5px] leading-snug text-faint">
+                      Reads back CJ&apos;s status and fills in the tracking number once
+                      there is one. It never overwrites a tracking reference you typed,
+                      and never moves the order backwards.
+                    </span>
+                  </form>
 
                   {order.supplierOrder.skipped.length > 0 ? (
                     <div className="rounded-xl border border-warn/30 bg-warn/10 px-4 py-3.5">

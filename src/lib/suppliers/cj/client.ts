@@ -6,6 +6,7 @@ import type {
   CjCreateOrderResponse,
   CjEnvelope,
   CjListResponse,
+  CjOrderDetail,
   CjProductDetail,
   CjTokens,
 } from "./types";
@@ -406,6 +407,24 @@ export async function cjCreateOrder(
       isSandbox: cjSandboxMode() ? 1 : 0,
     } satisfies CjCreateOrderRequest,
   });
+}
+
+/**
+ * Reads a CJ order back: its status, and the tracking number once there
+ * is one.
+ *
+ * CJ's own id is the reliable handle. The docs say the parameter also
+ * takes a "custom order id", but they do not commit to it meaning the
+ * order number we sent, so this asks by the id CJ gave us.
+ */
+export async function cjOrderDetail(orderId: string): Promise<CjOrderDetail | null> {
+  try {
+    return await request<CjOrderDetail>("/shopping/order/getOrderDetail", {
+      query: { orderId },
+    });
+  } catch {
+    return null;
+  }
 }
 
 /* --- Connection check ---------------------------------------------------- */

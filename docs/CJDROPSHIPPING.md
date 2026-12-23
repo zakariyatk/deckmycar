@@ -23,10 +23,11 @@ Written against the published API 2.0 documentation:
 - Re-checks cost and stock against CJ on demand: **Sync from CJ**, on the
   import screen.
 
+- Reads a supplier order back — status and tracking number — with
+  **Refresh from CJ** on the order.
+
 **Not built yet:**
 
-- **Tracking numbers.** CJ has `/logistic/trackInfo`; nothing reads it yet,
-  so a tracking reference is still typed in by hand.
 - **Anything automatic.** This host stops the app after five minutes
   without traffic, so a background job would simply never run. Sync is a
   button. If you want it scheduled, point an external cron at the site to
@@ -79,6 +80,23 @@ cannot spend your money on its own.
 With `CJ_SANDBOX=1` the order goes to CJ's sandbox: it exists in their
 system and will never be picked, packed or shipped. The admin says so on
 the order rather than letting you believe something is on its way.
+
+### Reading it back
+
+**Refresh from CJ**, on an order already sent, asks CJ what has happened
+to it. What it writes, and what it leaves alone:
+
+- The **tracking reference** is filled in when CJ has one and you do not.
+  An existing reference is never overwritten — you may have typed a better
+  one in from an email.
+- **Fulfilment only moves forward.** CJ reporting an earlier stage than
+  the admin shows means a person knows something the API does not, and an
+  integration should not argue with them.
+- The **customer-facing order status is not touched.** What a customer is
+  told their order is doing stays a decision you make.
+
+A sandbox order never ships, so it will never grow a tracking number. That
+is the sandbox working, not the integration failing.
 
 ## Configuration
 
