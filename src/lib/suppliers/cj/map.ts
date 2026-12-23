@@ -200,7 +200,7 @@ export function cjProductToRow(
 
   if (images.length > 0) {
     notes.push(
-      "Images point at CJ's servers. Download them and re-host under /products/ before launch: supplier URLs rotate, and next.config.ts does not allow that host.",
+      "Images point at CJ's servers. They load, but supplier URLs rotate and the bandwidth is theirs: download them and re-host under /products/ before launch.",
     );
   }
 
