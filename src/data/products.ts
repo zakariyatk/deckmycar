@@ -87,6 +87,7 @@ function build(seed: Seed, index: number): Product {
     specs: seed.specs.map(([label, value]) => ({ label, value })),
     fitment: seed.fitment,
     images: [],
+    video: null,
     stock: seed.stock ?? "in_stock",
     listedAt: isoDaysAgo(seed.daysAgo),
     featured: seed.featured ?? false,

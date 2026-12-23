@@ -292,3 +292,11 @@ export const WrenchIcon = (p: IconProps) => (
     <path d="m14.2 8.8-9 9a2 2 0 1 0 2.8 2.8l9-9" />
   </Base>
 );
+
+/** Play triangle in a ring, for a video thumbnail in the product gallery. */
+export const PlayIcon = (p: IconProps) => (
+  <Base {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M10.3 9.2v5.6l4.6-2.8z" fill="currentColor" stroke="none" />
+  </Base>
+);

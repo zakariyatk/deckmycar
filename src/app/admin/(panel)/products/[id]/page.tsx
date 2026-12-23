@@ -156,6 +156,37 @@ export default async function AdminProductEditPage({
               />
             </Field>
 
+            <Field
+              label="Images"
+              htmlFor="images"
+              hint="One per line, or separated by |. Use /products/name.jpg for files in public/products, or an https URL on a host listed in next.config.ts."
+            >
+              <Textarea
+                id="images"
+                name="images"
+                defaultValue={product.images.join("\n")}
+                rows={3}
+                spellCheck={false}
+                className="font-mono text-[12.5px]"
+                placeholder="/products/aurora-carplay-1.jpg"
+              />
+            </Field>
+
+            <Field
+              label="Video"
+              htmlFor="video"
+              hint="One .mp4 or .webm file, shown first in the gallery. Not a YouTube link — the page plays the file itself."
+            >
+              <Input
+                id="video"
+                name="video"
+                defaultValue={product.video ?? ""}
+                spellCheck={false}
+                className="font-mono text-[12.5px]"
+                placeholder="/products/aurora-carplay.mp4"
+              />
+            </Field>
+
             <div className="space-y-2.5 rounded-xl border border-line-2 bg-ink-2 px-4 py-3.5">
               <Checkbox
                 name="featured"

@@ -86,6 +86,13 @@ export interface Product {
   specs: ProductSpec[];
   fitment: Fitment;
   images: string[];
+  /**
+   * A single product video: a direct .mp4 or .webm file, self-hosted or on
+   * a configured host. Null when there is none, which is the normal case.
+   * Not an embed — a YouTube iframe would load third-party tracking into
+   * every product page.
+   */
+  video: string | null;
   stock: StockStatus;
   /** ISO date the product was listed. Drives "New Arrivals". */
   listedAt: string;

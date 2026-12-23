@@ -64,6 +64,7 @@ export interface ProductOverride {
   shortDescription?: string;
   description?: string;
   images?: string[];
+  video?: string | null;
 }
 
 const EMPTY: Shape = {

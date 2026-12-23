@@ -132,11 +132,24 @@ export default async function ImportProductsPage({
               <code className="font-mono text-fg">Make Model YYYY-YYYY</code>.
             </p>
             <p>
-              <strong className="text-fg">Images</strong> — next/image only loads from
-              hosts listed in <code className="font-mono text-fg">next.config.ts</code>:
-              currently {ALLOWED_IMAGE_HOSTS.join(" and ")}. Anything else imports fine
-              but will not render until you add the host. A product with no image shows
-              branded placeholder artwork rather than a broken image.
+              <strong className="text-fg">Images and video</strong> — the simplest place
+              to keep them is this project. Drop files into{" "}
+              <code className="font-mono text-fg">public/products/</code> and reference
+              them as <code className="font-mono text-fg">/products/name.jpg</code>:
+              local paths skip the allowed-hosts check entirely and cannot break when a
+              supplier rotates a URL. An external image must be on a host listed in{" "}
+              <code className="font-mono text-fg">next.config.ts</code> — currently{" "}
+              {ALLOWED_IMAGE_HOSTS.join(" and ")} — or it imports fine and then fails to
+              render. A product with no image shows branded placeholder artwork rather
+              than a broken image.
+            </p>
+            <p>
+              <strong className="text-fg">Video is a file, not a link.</strong> One{" "}
+              <code className="font-mono text-fg">.mp4</code> or{" "}
+              <code className="font-mono text-fg">.webm</code> per product, shown first
+              in the gallery and never set to autoplay. A YouTube or TikTok link is
+              rejected: embedding one would load a third-party player, and its tracking,
+              onto every product page.
             </p>
             <p>
               <strong className="text-fg">Updates replace, they do not patch.</strong>{" "}

@@ -174,6 +174,44 @@ export async function saveProductAction(formData: FormData) {
   const name = str(formData, "name");
   if (!name) back(to, undefined, "The product needs a name.");
 
+  // Media paths. Same rules the importer applies, so a value saved here
+  // cannot be one the importer would have rejected.
+  const images = str(formData, "images")
+    .split(/\s*\|\s*|\s*\n\s*/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+  for (const image of images) {
+    if (image.startsWith("/")) continue;
+    try {
+      if (new URL(image).protocol !== "https:") throw new Error("scheme");
+    } catch {
+      back(to, undefined, `"${image}" is not an https URL or a /products/... path.`);
+    }
+  }
+
+  const videoRaw = str(formData, "video");
+  let video: string | null = null;
+  if (videoRaw) {
+    if (/youtube\.com|youtu\.be|vimeo\.com|tiktok\.com/i.test(videoRaw)) {
+      back(
+        to,
+        undefined,
+        "That is a video page, not a video file. Host the .mp4 yourself and give its path.",
+      );
+    }
+    if (!/\.(mp4|webm)(\?|$)/i.test(videoRaw)) {
+      back(to, undefined, "The video must be a .mp4 or .webm file.");
+    }
+    if (!videoRaw.startsWith("/")) {
+      try {
+        if (new URL(videoRaw).protocol !== "https:") throw new Error("scheme");
+      } catch {
+        back(to, undefined, "The video must be an https URL or a /products/... path.");
+      }
+    }
+    video = videoRaw;
+  }
+
   await saveProductOverride(id, {
     name,
     price,
@@ -183,6 +221,8 @@ export async function saveProductAction(formData: FormData) {
     description: str(formData, "description") || undefined,
     featured: bool(formData, "featured"),
     bestSeller: bool(formData, "bestSeller"),
+    images,
+    video,
   });
   invalidateOverrides();
 

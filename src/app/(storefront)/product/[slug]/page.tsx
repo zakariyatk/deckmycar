@@ -106,6 +106,7 @@ export default async function ProductPage({
           <div className="lg:sticky lg:top-24 lg:self-start">
             <Gallery
               images={product.images}
+              video={product.video}
               name={name}
               slug={product.slug}
               category={product.category}

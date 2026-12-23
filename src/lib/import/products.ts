@@ -45,7 +45,8 @@ export const IMPORT_COLUMNS = [
   { key: "fitment_kind", required: false, note: "universal, vehicle_specific or unspecified." },
   { key: "fitment_note", required: false, note: "Compatibility note from the supplier's own sheet." },
   { key: "fitment_vehicles", required: false, note: "Make Model YYYY-YYYY, separated by |" },
-  { key: "images", required: false, note: "Image URLs, separated by |" },
+  { key: "images", required: false, note: "Image URLs or /products/... paths, separated by |" },
+  { key: "video", required: false, note: "One .mp4 or .webm file. Not a YouTube link." },
   { key: "stock", required: false, note: "in_stock, low_stock, out_of_stock or preorder." },
   { key: "listed_at", required: false, note: "ISO date. Drives New Arrivals. Defaults to today." },
   { key: "featured", required: false, note: "yes / no" },
@@ -365,6 +366,41 @@ function prepareRow(
     warn("images", "No image: the product will show branded placeholder artwork.");
   }
 
+  // A video is a file the page plays, not an embed. An embed would pull a
+  // third-party player, and its tracking, onto every product page.
+  const videoRaw = text(raw, "video");
+  let video: string | null = null;
+  if (videoRaw) {
+    const looksEmbedded = /youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|dailymotion/i.test(
+      videoRaw,
+    );
+    if (looksEmbedded) {
+      fail(
+        "video",
+        `"${videoRaw}" is a video page, not a video file. Download the clip and host it yourself, then give the .mp4 or .webm URL.`,
+      );
+    } else if (!/\.(mp4|webm)(\?|$)/i.test(videoRaw)) {
+      fail("video", `"${videoRaw}" must end in .mp4 or .webm.`);
+    } else if (videoRaw.startsWith("/")) {
+      video = videoRaw;
+    } else {
+      try {
+        const url = new URL(videoRaw);
+        if (url.protocol !== "https:") {
+          fail("video", `"${videoRaw}" must be an https URL.`);
+        } else {
+          video = url.toString();
+          warn(
+            "video",
+            "Video is loaded from another host. A file under /products/ in this project is faster and cannot disappear.",
+          );
+        }
+      } catch {
+        fail("video", `"${videoRaw}" is not a valid URL or path.`);
+      }
+    }
+  }
+
   const listedRaw = text(raw, "listed_at");
   let listedAt = defaults.today;
   if (listedRaw) {
@@ -446,6 +482,7 @@ function prepareRow(
       vehicles,
     },
     images,
+    video,
     stock,
     listedAt,
     featured: featured ?? false,
@@ -546,7 +583,8 @@ export function templateCsv(): string {
     specs: "Screen size: 9 inches | Resolution: 1280x720 | Power: 12V",
     fitment_kind: "universal",
     fitment_note: "Any 12V vehicle with a windscreen or dashboard mount",
-    images: "https://images.unsplash.com/photo-1511919884226-fd3cad34687c",
+    images: "/products/aurora-carplay-1.jpg | /products/aurora-carplay-2.jpg",
+    video: "/products/aurora-carplay.mp4",
     stock: "in_stock",
     listed_at: "2026-01-15",
     featured: "yes",
