@@ -97,45 +97,55 @@ never reaches a page that renders supplier costs or customer addresses.
 
 ### 5.2 Move off the local JSON store
 
-`src/lib/db/local-store.ts` writes to `./data/runtime/store.json`. It is fine
-for development and explicitly not safe for production: two simultaneous
-writers can lose each other's changes, and there is no backup.
+The project exists and the schema is applied: **deckmycar**
+(`sppgswyybemkowttdijd`), in the adddots organisation, Mumbai region, on
+the free tier.
 
-### Where the store lives, and its backups
+The app chooses its storage per call. With the three variables below set
+it uses Supabase; without them it uses the JSON store, and the admin
+dashboard says which is in force. There is no build flag and no code
+change — set them, restart, and watch the dashboard.
 
-In production the store defaults to `~/.deckmycar/store`, outside the
-application folder so a deploy cannot replace it. "Home" is whatever the
-host reports: on Hostinger that is the site's own directory, for example
-`/home/uNNNNNNNN/domains/example.com/.deckmycar/store`. Deploys leave it
-alone; deleting the website in the hosting panel would not. Set
-`DMC_STORE_DIR` to an absolute path to put it somewhere else.
+| Variable | Value |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://sppgswyybemkowttdijd.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `sb_publishable_g-BVlfaWhPA6lS-PVLfiyw_1JRkv5ut` |
+| `SUPABASE_SERVICE_ROLE_KEY` | from the Supabase dashboard — see below |
 
-The admin dashboard always names the directory actually in use.
+The service role key is in **Supabase → Project Settings → API keys →
+service_role**. It bypasses row level security entirely, so it belongs in
+the hosting panel and nowhere else: never in the repository, never with a
+`NEXT_PUBLIC_` prefix, never in a browser.
 
-Each write keeps the previous ten versions beside it as
-`store.json.1.bak` … `store.json.10.bak`, newest first. That is a
-safety net for a bad import or a mistaken delete, not a backup strategy:
-the copies sit on the same disk as the original. Copy them off the server
-periodically until Supabase is in place.
+#### What changes when you switch
 
-To start the dev data over — clearing test orders, customers, discount codes
-and any product edits made in the admin — delete that file. It is recreated
-with the seeded defaults on the next request.
+**Products become rows.** Imported products are read from and written to
+the database. The 35 seeded sample products still live in code and are
+still switched off with one setting — they are demonstration data, not
+inventory.
 
-1. Create a Supabase project.
-2. Run `supabase/schema.sql`. It creates every table, the RLS policies, the
-   `place_order()` function and the `recount_units_sold()` trigger.
-3. Set the three Supabase variables in `.env.local`.
-4. Implement the Supabase branch in `src/lib/db/index.ts` — the module already
-   switches on `isSupabaseConfigured()`, so the rest of the app needs no change.
+**Sample products become read-only.** On the JSON store an admin edit to
+a sample product was stored as an override layered on top of code. In the
+database a product is a row and the admin edits it directly, so there is
+nothing to layer an override onto. Edits to real products work exactly as
+before.
 
-Two things in the schema matter and should not be relaxed:
+**Orders, customers, discounts, subscribers, banners, settings and the CJ
+tokens all move.** Nothing is copied across automatically: anything
+currently in the JSON store stays there. Copy `store.json` somewhere safe
+before switching, and re-import your products from the CSV or from CJ.
 
-- `product_suppliers` has **no anonymous policy at all**. Supplier cost, SKU
-  and listing URL are unreachable from a public client by construction, not by
-  remembering to filter them out.
-- `place_order()` is `security definer` and reads prices from the database.
-  The browser sends product ids and quantities, never amounts.
+#### Security, as it actually stands
+
+Verified against the live project by querying as the `anon` role:
+published products and categories are readable; `product_suppliers`,
+`product_margins`, `orders`, `customers`, `supplier_credentials`,
+`newsletter_subscribers` and `discount_codes` all return **zero rows**.
+
+`product_margins` needed fixing to achieve that. It was a SECURITY
+DEFINER view joining products to supplier costs, which would have handed
+the anon role the cost of every product straight past the deliberate
+absence of a policy on `product_suppliers`.
 
 ### 5.3 Replace the sample catalogue
 
