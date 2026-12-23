@@ -41,6 +41,14 @@ export interface CjMapOptions {
    * nobody could tell us.
    */
   knownStock?: number | null;
+  /**
+   * CJ's shipping quote for one unit to Qatar, already in QAR. Added to
+   * the item price to give the landed cost, which is the only figure a
+   * selling price should be built on.
+   */
+  freightQar?: number | null;
+  /** How CJ described that shipping, for the note. */
+  freightMethod?: string | null;
 }
 
 /** Rounds to 2dp, the way money should be. */
@@ -146,8 +154,25 @@ export function cjProductToRow(
     notes.push("CJ returned no price for this product, so there is nothing to base yours on.");
   }
 
-  const costQar = rawPrice === null ? null : convertToQar(rawPrice, options.fxRate);
+  // Landed cost, not item cost. CJ's shipping is frequently larger than
+  // the product: pricing from the item alone is how a shop discovers at
+  // the end of the month that it sold fifty things for nothing.
+  const itemQar = rawPrice === null ? null : convertToQar(rawPrice, options.fxRate);
+  const freightQar = options.freightQar ?? null;
+  const costQar = itemQar === null ? null : money(itemQar + (freightQar ?? 0));
   const price = costQar === null ? null : money(costQar * options.markup);
+
+  if (itemQar !== null) {
+    if (freightQar !== null) {
+      notes.push(
+        `Landed cost ${costQar} QAR = ${itemQar} item + ${money(freightQar)} shipping (${options.freightMethod ?? "CJ"}, one unit to Qatar). The suggested price is ${options.markup}x that, not ${options.markup}x the item alone.`,
+      );
+    } else {
+      notes.push(
+        "CJ would not quote shipping to Qatar for this product, so the cost below is the ITEM ONLY. CJ's shipping often costs more than the product — check it in My CJ before you price this.",
+      );
+    }
+  }
 
   if (options.fxRate !== 1) {
     notes.push(

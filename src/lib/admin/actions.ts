@@ -9,6 +9,7 @@ import { buildImportPlan, type ExistingCatalogue } from "../import/products";
 import { serialisePlan, type ImportFormState } from "../import/plan";
 import {
   cjListRows,
+  cjFreightQuote,
   cjProductDetail,
   cjSearchProducts,
   cjVariantStock,
@@ -702,12 +703,20 @@ export async function cjPanelAction(
         (vid ? await cjVariantStock(vid) : null) ??
         (Number.isFinite(listedStock) && str(formData, "inventory") !== "" ? listedStock : null);
 
+      // Shipping, because CJ's freight regularly exceeds the item price and
+      // a selling price built on the item alone is not a margin.
+      const freight = vid
+        ? await cjFreightQuote({ vid, destCountryCode: settings.defaultCountry || "QA" })
+        : null;
+
       const { row, notes } = cjProductToRow(detail, {
         category,
         fxRate,
         markup,
         fallbackBrand: settings.businessName,
         knownStock,
+        freightQar: freight ? Math.round(freight.usd * fxRate * 100) / 100 : null,
+        freightMethod: freight?.method ?? null,
       });
       const clean = Object.fromEntries(Object.entries(row).filter(([, v]) => v !== ""));
       return {

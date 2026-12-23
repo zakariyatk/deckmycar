@@ -279,6 +279,69 @@ export async function cjVariantStock(vid: string): Promise<number | null> {
   }
 }
 
+/* --- Freight ------------------------------------------------------------- */
+
+export interface CjFreightOption {
+  /** Carrier name, e.g. "CJPacket Ordinary". */
+  method: string;
+  /** Shipping cost in USD for the quantity asked about. */
+  usd: number;
+  /** CJ's own wording for the transit time, e.g. "12-50". No unit stated. */
+  transit: string | null;
+}
+
+/**
+ * The cheapest way CJ will ship one variant to a country.
+ *
+ * This exists because CJ's shipping routinely costs more than the product.
+ * A 5.43 dollar camera ships for 7.41: pricing from the item alone put a
+ * 51 QAR listing on a 47 QAR landed cost, a margin of about four riyals
+ * where the admin claimed thirty-one.
+ *
+ * Returns null when CJ will not quote — a destination it does not serve,
+ * or an item it will not ship — which the caller must surface rather than
+ * treat as free shipping.
+ */
+export async function cjFreightQuote(options: {
+  vid: string;
+  destCountryCode: string;
+  quantity?: number;
+  startCountryCode?: string;
+}): Promise<CjFreightOption | null> {
+  try {
+    const data = await request<unknown>("/logistic/freightCalculate", {
+      method: "POST",
+      body: {
+        startCountryCode: options.startCountryCode ?? "CN",
+        endCountryCode: options.destCountryCode,
+        products: [{ vid: options.vid, quantity: options.quantity ?? 1 }],
+      },
+    });
+
+    const rows = Array.isArray(data) ? data : [];
+    const priced: CjFreightOption[] = [];
+    for (const row of rows) {
+      if (!row || typeof row !== "object") continue;
+      const r = row as Record<string, unknown>;
+      // totalPostageFee includes taxes and clearance where CJ charges them;
+      // logisticPrice is carriage alone. Prefer the total: it is what the
+      // money actually leaving the account will be.
+      const raw = r.totalPostageFee ?? r.logisticPrice;
+      const usd = typeof raw === "number" ? raw : Number(raw);
+      if (!Number.isFinite(usd) || usd <= 0) continue;
+      priced.push({
+        method: typeof r.logisticName === "string" ? r.logisticName : "CJ shipping",
+        usd,
+        transit: typeof r.logisticAging === "string" ? r.logisticAging : null,
+      });
+    }
+    if (priced.length === 0) return null;
+    return priced.reduce((cheapest, o) => (o.usd < cheapest.usd ? o : cheapest));
+  } catch {
+    return null;
+  }
+}
+
 /* --- Orders -------------------------------------------------------------- */
 
 /**
