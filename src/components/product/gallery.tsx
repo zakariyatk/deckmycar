@@ -53,6 +53,13 @@ export function Gallery({
   ];
 
   const [active, setActive] = useState(0);
+  /**
+   * Images that failed to load. A supplier URL that rotates, or a host
+   * next/image will not fetch, used to leave a broken-image icon on the
+   * page — worse than having no photo at all. A failure falls back to the
+   * generated artwork instead.
+   */
+  const [broken, setBroken] = useState<Record<string, true>>({});
   const current = slides[active];
   const hasMedia = slides.length > 0;
   const photoCount = images.length;
@@ -74,6 +81,8 @@ export function Gallery({
             {/* Shown only if the browser cannot play the file at all. */}
             <a href={current.src}>Download the video for {name}</a>
           </video>
+        ) : broken[current.src] ? (
+          <ProductArt seed={slug} category={category} className="h-full w-full" />
         ) : (
           <Image
             key={current.src}
@@ -83,6 +92,7 @@ export function Gallery({
             priority
             sizes="(max-width: 1024px) 100vw, 560px"
             className="animate-fade-in object-cover"
+            onError={() => setBroken((b) => ({ ...b, [current.src]: true }))}
           />
         )}
       </div>
@@ -109,8 +119,17 @@ export function Gallery({
                 <span className="flex h-full w-full items-center justify-center bg-ink-2 text-muted">
                   <PlayIcon width={20} height={20} />
                 </span>
+              ) : broken[slide.src] ? (
+                <ProductArt seed={slug} category={category} className="h-full w-full" />
               ) : (
-                <Image src={slide.src} alt="" fill sizes="110px" className="object-cover" />
+                <Image
+                  src={slide.src}
+                  alt=""
+                  fill
+                  sizes="110px"
+                  className="object-cover"
+                  onError={() => setBroken((b) => ({ ...b, [slide.src]: true }))}
+                />
               )}
             </button>
           ))}

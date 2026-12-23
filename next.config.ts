@@ -37,6 +37,11 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "**.supabase.co" },
       { protocol: "https", hostname: "images.unsplash.com" },
+      // CJdropshipping's image CDN, so imported products show their own
+      // photos. Hotlinking a supplier's CDN is a convenience, not a plan:
+      // their URLs rotate and the bandwidth is theirs. Download the photos
+      // and re-host them under /products/ before launch.
+      { protocol: "https", hostname: "**.cjdropshipping.com" },
     ],
     formats: ["image/avif", "image/webp"],
   },
