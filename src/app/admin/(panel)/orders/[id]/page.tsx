@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { findOrderById } from "@/lib/db";
 import { internalProductById } from "@/lib/catalog";
 import { money, formatDateTime, prettyPhone } from "@/lib/format";
-import { updateOrderAction } from "@/lib/admin/actions";
+import { fulfilWithCjAction, updateOrderAction } from "@/lib/admin/actions";
 import {
   Field,
   Flash,
@@ -209,6 +209,74 @@ export default async function AdminOrderDetail({
                   ? "Costs are today's supplier prices, not the cost at the time of sale. Delivery, payment fees and returns are not included."
                   : "Incomplete: one or more products are no longer in the catalogue, so their cost could not be read."}
               </p>
+            </div>
+          </Panel>
+
+          <Panel
+            title="Supplier fulfilment"
+            description="Placing the order with CJdropshipping, by hand and on purpose."
+          >
+            <div className="space-y-4 px-5 py-5">
+              {order.supplierOrder ? (
+                <>
+                  <div className="rounded-xl border border-ok/30 bg-ok/10 px-4 py-3.5 text-[13px] leading-relaxed">
+                    <p className="text-fg">
+                      Sent to CJ as{" "}
+                      <span className="font-mono">{order.supplierOrder.orderId}</span>
+                      {order.supplierOrder.sandbox ? " in SANDBOX" : ""}, on{" "}
+                      {formatDateTime(order.supplierOrder.placedAt)}.
+                    </p>
+                    <p className="mt-1.5 text-muted">
+                      {order.supplierOrder.sandbox
+                        ? "A sandbox order exists in CJ's system and will never be picked, packed or shipped. Nothing is on its way to the customer."
+                        : "Created unpaid. CJ does not pick it until someone pays it in My CJ."}
+                    </p>
+                    {order.supplierOrder.shippingMethod ? (
+                      <p className="mt-1.5 text-faint">
+                        Shipping method: {order.supplierOrder.shippingMethod}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  {order.supplierOrder.skipped.length > 0 ? (
+                    <div className="rounded-xl border border-warn/30 bg-warn/10 px-4 py-3.5">
+                      <p className="text-[13px] text-warn">
+                        {order.supplierOrder.skipped.length} line
+                        {order.supplierOrder.skipped.length === 1 ? " was" : "s were"} not
+                        sent to CJ. Fulfil {order.supplierOrder.skipped.length === 1 ? "it" : "them"}{" "}
+                        yourself.
+                      </p>
+                      <ul className="mt-2 space-y-1">
+                        {order.supplierOrder.skipped.map((s) => (
+                          <li key={s.productId} className="text-[12px] text-muted">
+                            <span className="text-fg">{s.name}</span> — {s.reason}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <p className="text-[13px] leading-relaxed text-muted">
+                    This buys the goods from CJ and gives them the customer&apos;s address.
+                    It is a button rather than something that happens at checkout: with cash
+                    on delivery the money arrives at the door, so an order placed
+                    automatically would buy stock for anyone who felt like typing an
+                    address.
+                  </p>
+                  <p className="text-[13px] leading-relaxed text-muted">
+                    The CJ order is created <strong className="text-fg">unpaid</strong>.
+                    Nothing is charged until you pay it in My CJ.
+                  </p>
+                  <form action={fulfilWithCjAction}>
+                    <input type="hidden" name="id" value={order.id} />
+                    <Button type="submit" variant="secondary" size="md">
+                      Send to CJdropshipping
+                    </Button>
+                  </form>
+                </>
+              )}
             </div>
           </Panel>
 

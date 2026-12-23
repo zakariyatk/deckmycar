@@ -17,13 +17,41 @@ Written against the published API 2.0 documentation:
 - Reports its own state honestly on the admin dashboard: not configured,
   sandbox, or live.
 
+- Places the supplier order from **Admin → Orders → (an order) → Supplier
+  fulfilment**, with the customer's address.
+
 **Not built yet:**
 
-- **Placing supplier orders automatically** when a customer orders. The
-  client function exists and is tested in shape (`cjCreateOrder`), but
-  nothing calls it — you still place orders in My CJ by hand.
 - **Price and stock sync.** Nothing notices when CJ changes a price or runs
-  out. Re-check your costs regularly until this exists.
+  out. Re-check your costs regularly until this exists. Note that the app
+  sleeps after five minutes of no traffic on this host, so sync will have
+  to be a button or an external scheduler, not a background job.
+- **Tracking numbers.** CJ has `/logistic/trackInfo`; nothing reads it yet,
+  so a tracking reference is still typed in by hand.
+
+## Fulfilment
+
+Pressing **Send to CJdropshipping** on an order:
+
+1. Picks out the lines CJ actually supplies. Anything else — a sample
+   product, something you stock yourself — is skipped by name and reason,
+   and the admin lists them so a mixed order is visibly half-fulfilled.
+2. Asks CJ which shipping methods exist for that product to Qatar, and
+   uses one. An invented method name is rejected by CJ.
+3. Creates the order with our own reference as CJ's order number. Sending
+   it twice returns the same order rather than making a second one.
+
+**It is a button, not an automatic step.** With cash on delivery the money
+arrives at the door, so buying the goods the moment an order appears would
+fund every fake order anyone cares to place. Somebody looks first.
+
+**The order is created unpaid.** CJ does not pick it until a person pays it
+in My CJ. That is a second deliberate step, and the reason this integration
+cannot spend your money on its own.
+
+With `CJ_SANDBOX=1` the order goes to CJ's sandbox: it exists in their
+system and will never be picked, packed or shipped. The admin says so on
+the order rather than letting you believe something is on its way.
 
 ## Configuration
 

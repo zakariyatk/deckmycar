@@ -232,6 +232,7 @@ export async function createOrder(
     discountCode: discount?.code ?? null,
     notes: null,
     trackingRef: null,
+    supplierOrder: null,
     timeline: [{ at: now, status: "placed", note: "Order received" }],
   };
 

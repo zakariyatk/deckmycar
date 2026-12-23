@@ -219,6 +219,32 @@ export interface Order {
   trackingRef: string | null;
   /** Append-only audit trail of status changes. */
   timeline: Array<{ at: string; status: OrderStatus; note: string | null }>;
+  /**
+   * The order placed with the supplier to fulfil this one, once someone
+   * has placed it. Admin-only, like every other supplier field: it names
+   * who we buy from and what we pay.
+   */
+  supplierOrder: SupplierOrder | null;
+}
+
+export interface SupplierOrder {
+  supplier: "cj";
+  /** The supplier's own order id. */
+  orderId: string;
+  /** What we sent as their order number: our own reference. */
+  orderNumber: string;
+  status: string | null;
+  /** What the supplier says this costs us, in their currency. */
+  costUsd: number | null;
+  shippingMethod: string | null;
+  /**
+   * True when this went to the supplier's sandbox: it exists in their
+   * system and will never be picked, packed or shipped.
+   */
+  sandbox: boolean;
+  placedAt: string;
+  /** Lines that could not be sent, and why — usually not a CJ product. */
+  skipped: Array<{ productId: string; name: string; reason: string }>;
 }
 
 /* --- Customers ----------------------------------------------------------- */

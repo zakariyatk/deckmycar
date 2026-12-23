@@ -342,6 +342,40 @@ export async function cjFreightQuote(options: {
   }
 }
 
+/**
+ * The shipping methods CJ will actually use for one SKU to one country.
+ *
+ * createOrderV2 requires a logisticName, and an invented one is rejected.
+ * This returns the names CJ itself offers, so the order carries a method
+ * that exists for that product and that destination.
+ */
+export async function cjAvailableLogistics(options: {
+  sku: string;
+  destCountryCode: string;
+  startCountryCode?: string;
+}): Promise<string[]> {
+  try {
+    const data = await request<unknown>("/logistic/getAvailableLogistics", {
+      method: "POST",
+      body: {
+        sku: options.sku,
+        startCountryCode: options.startCountryCode ?? "CN",
+        destCountryCode: options.destCountryCode,
+      },
+    });
+    if (!Array.isArray(data)) return [];
+    return data
+      .map((row) =>
+        row && typeof row === "object"
+          ? (row as Record<string, unknown>).logisticsName
+          : null,
+      )
+      .filter((name): name is string => typeof name === "string" && name.length > 0);
+  } catch {
+    return [];
+  }
+}
+
 /* --- Orders -------------------------------------------------------------- */
 
 /**

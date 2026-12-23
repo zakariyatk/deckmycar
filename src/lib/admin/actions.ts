@@ -8,13 +8,17 @@ import { internalProductById, internalProducts } from "../catalog";
 import { buildImportPlan, type ExistingCatalogue } from "../import/products";
 import { serialisePlan, type ImportFormState } from "../import/plan";
 import {
+  cjAvailableLogistics,
+  cjCreateOrder,
   cjListRows,
   cjFreightQuote,
   cjProductDetail,
+  cjSandboxMode,
   cjSearchProducts,
   cjVariantStock,
   isCjConfigured,
 } from "../suppliers/cj/client";
+import { buildCjOrder } from "../suppliers/cj/fulfil";
 import { cjProductToRow, parseCjPrice, tidyTitle } from "../suppliers/cj/map";
 import type { CjPanelState } from "../suppliers/cj/state";
 import { CATEGORIES } from "@/data/categories";
@@ -23,6 +27,7 @@ import {
   clearProductOverride,
   deleteDiscount,
   deleteImportedProduct,
+  findOrderById,
   listDiscounts,
   removeSubscriber,
   saveBanner,
@@ -771,5 +776,113 @@ export async function cjPanelAction(
       phase: "idle",
       error: `CJ rejected the search: ${err instanceof Error ? err.message : String(err)}`,
     };
+  }
+}
+
+/**
+ * Places the supplier order for one of our orders.
+ *
+ * Deliberately a button someone presses, not something that happens when a
+ * customer checks out. Cash on delivery means the money arrives at the
+ * door, so buying the goods the instant an order appears would fund every
+ * fake order anyone cares to place. A person looks at the order first.
+ *
+ * The CJ order is created UNPAID. Nothing is charged until someone pays it
+ * in My CJ, which is a second deliberate step.
+ */
+export async function fulfilWithCjAction(formData: FormData) {
+  await requireAdmin();
+
+  const id = str(formData, "id");
+  const to = `/admin/orders/${id}`;
+
+  if (!isCjConfigured()) {
+    back(to, undefined, "CJdropshipping is not configured, so there is nothing to send to.");
+  }
+
+  const order = await findOrderById(id);
+  if (!order) back("/admin/orders", undefined, "That order no longer exists.");
+
+  if (order.supplierOrder) {
+    back(
+      to,
+      undefined,
+      `This order was already sent to CJ as ${order.supplierOrder.orderId}. Re-sending would not create a second one, but check My CJ before trying again.`,
+    );
+  }
+
+  const settings = await readSettings();
+
+  // Work out which lines CJ can take before asking it for anything.
+  const dryRun = buildCjOrder(order, settings, "placeholder");
+  if (!dryRun.request || !dryRun.sampleSku) {
+    back(
+      to,
+      undefined,
+      "No CJ products on this order. " +
+        dryRun.skipped.map((s) => `${s.name}: ${s.reason}`).join(" "),
+    );
+  }
+
+  const methods = await cjAvailableLogistics({
+    sku: dryRun.sampleSku,
+    destCountryCode: settings.defaultCountry || "QA",
+  });
+  if (methods.length === 0) {
+    back(
+      to,
+      undefined,
+      "CJ offers no shipping method for this product to Qatar, so the order cannot be placed. Check the product in My CJ.",
+    );
+  }
+
+  const plan = buildCjOrder(order, settings, methods[0]);
+  if (!plan.request) back(to, undefined, "Could not build the supplier order.");
+
+  try {
+    const created = await cjCreateOrder(plan.request);
+    const sandbox = cjSandboxMode();
+
+    await updateOrder(id, {
+      supplierOrder: {
+        supplier: "cj",
+        orderId: created.orderId ?? "(not returned)",
+        orderNumber: created.orderNumber ?? order.reference,
+        status: created.orderStatus ?? null,
+        costUsd:
+          typeof created.orderAmount === "number"
+            ? created.orderAmount
+            : typeof created.productAmount === "number"
+              ? created.productAmount
+              : null,
+        shippingMethod: methods[0],
+        sandbox,
+        placedAt: new Date().toISOString(),
+        skipped: plan.skipped,
+      },
+    });
+
+    await appendOrderTimeline(
+      id,
+      order.status,
+      sandbox
+        ? `Sent to CJdropshipping SANDBOX as ${created.orderId ?? "?"} — not fulfilled.`
+        : `Sent to CJdropshipping as ${created.orderId ?? "?"}, unpaid. Pay it in My CJ to release it.`,
+    );
+
+    revalidatePath(to);
+    back(
+      to,
+      sandbox
+        ? "Sent to CJ's sandbox. It exists in their system and will never ship — switch CJ_SANDBOX to 0 for real orders."
+        : "Sent to CJ, unpaid. Pay it in My CJ to release it for picking.",
+    );
+  } catch (err) {
+    if (err && typeof err === "object" && "digest" in err) throw err;
+    back(
+      to,
+      undefined,
+      `CJ refused the order: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 }
