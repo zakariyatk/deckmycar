@@ -266,6 +266,13 @@ spreadsheet, download and name all the photos in one sitting, import the
 lot in a single file. The preview tells you about all ten at once, and a
 rejected row names its own problem.
 
+**Import about five rows at a time.** The Hostinger instance this runs on is
+small. Ten rows of CJ products in one file reliably took the preview down
+with "Something went wrong — no changes were saved"; the same ten, split
+into two files of five, went through without complaint. Nothing is lost
+when it happens, because nothing is written until you press import, but it
+wastes the preparation. Five is comfortable.
+
 Keep the spreadsheet. When you need to change a price later, edit that row
 and re-import with the same `id` — the importer replaces the product. Note
 that an update **replaces the whole row**, so a column you leave out is
