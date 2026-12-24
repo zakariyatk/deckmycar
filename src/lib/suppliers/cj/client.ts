@@ -188,6 +188,44 @@ async function request<T>(
   return envelope.data as T;
 }
 
+/**
+ * Raw read of CJ's product reviews, envelope and all.
+ *
+ * Deliberately not routed through request(): this is a diagnostic. CJ's own
+ * documentation shows this endpoint returning code 0 where the rest of the
+ * API returns 200, and the point of the call is to see exactly what comes
+ * back -- including the shape request() would reject before we could read it.
+ *
+ * Nothing in the storefront calls this. Reviews from a supplier's listing are
+ * not this shop's customers, and showing them as if they were would be a lie
+ * about the business. See docs/CJDROPSHIPPING.md.
+ */
+export async function cjProductCommentsRaw(
+  pid: string,
+  pageSize = 20,
+): Promise<{ status: number; body?: unknown; bodyText?: string }> {
+  if (!isCjConfigured()) throw new CjNotConfigured();
+  const token = await accessToken();
+
+  const url = new URL(`${BASE}/product/productComments`);
+  url.searchParams.set("pid", pid);
+  url.searchParams.set("pageNum", "1");
+  url.searchParams.set("pageSize", String(pageSize));
+
+  const res = await fetch(url, {
+    method: "GET",
+    headers: { "Content-Type": "application/json", "CJ-Access-Token": token },
+    cache: "no-store",
+  });
+
+  const text = await res.text();
+  try {
+    return { status: res.status, body: JSON.parse(text) as unknown };
+  } catch {
+    return { status: res.status, bodyText: text.slice(0, 2000) };
+  }
+}
+
 /* --- Products ------------------------------------------------------------ */
 
 export async function cjSearchProducts(options: {
