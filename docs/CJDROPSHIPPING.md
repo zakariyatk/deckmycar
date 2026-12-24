@@ -171,3 +171,40 @@ before publishing them.
 
 Only after an order has been placed by hand and arrived correctly is it
 worth considering `CJ_SANDBOX=0`.
+
+---
+
+## Reviews: what CJ returns, and why none of it goes on the storefront
+
+CJ has a reviews endpoint, `GET /product/productComments`, taking `pid`,
+`pageNum` and `pageSize`. It works, it costs no points, and it is wired up
+read-only behind the admin session at `/api/admin/cj-comments?pid=...`.
+
+It was tested against all twenty real products. Eight of them have reviews,
+877 in total; the other twelve have none at all.
+
+**They are not this shop's customers.** The data says so plainly:
+
+- The reviewers are in Mexico, Ukraine, Korea, France, Brazil, Guatemala,
+  Israel, Japan and Poland, writing in their own languages. None in Qatar.
+- Usernames arrive pre-masked as `Z***w`, the marketplace convention.
+- Each carries a `flagIconUrl` served from `aliyuncs.com`, Alibaba's CDN.
+- They date from 2021 onward, years before this shop existed.
+- They review the original seller's service. One thanks them for delivery
+  "in 23 days" -- a shipping promise that is not ours to inherit.
+
+So these are buyers of the supplier's own listing. Publishing them under
+"Customer Reviews" on deckmycar.com would state that DeckMyCar's customers
+wrote them, which is false, and inventing social proof is precisely what
+consumer-protection law is written to catch. They must never be folded into
+the shop's own star rating, and never emitted as `AggregateRating` in
+structured data, where search engines require the rating to be the site's
+own.
+
+`src/lib/reviews.ts` therefore stays an empty list until real buyers write
+real reviews, and product pages go on saying "No reviews yet".
+
+Where they *are* worth reading is sourcing. A two-star review saying the
+colour is wrong and the thing feels cheap is better intelligence than any
+supplier description, and it costs nothing to check before listing a
+product. That is an admin-side use, not a storefront one.
