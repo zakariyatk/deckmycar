@@ -72,6 +72,12 @@ export default async function ProductPage({
   // Shipping talk is about the supplier's courier, not ours, and a shopper
   // skimming the page will read "came in 2 weeks" as a promise from us.
   const shownSupplierReviews = withoutDeliveryTalk(product.supplierReviews);
+  // Everything below the fold is server-rendered, but BuyBox is a client
+  // component, and handing it the product serialises the whole object into
+  // the page -- supplier image URLs included. Strip them: the markup needs
+  // positions, not addresses.
+  const { supplierReviews: _rawSupplierReviews, ...productForClient } = product;
+  void _rawSupplierReviews;
   const related = await relatedProducts(product, 4);
   const relatedRatings = ratingsFor(related);
 
@@ -155,7 +161,7 @@ export default async function ProductPage({
                 : product.shortDescription}
             </p>
 
-            <BuyBox product={product} />
+            <BuyBox product={{ ...productForClient, supplierReviews: [] }} />
           </div>
         </div>
 
@@ -258,8 +264,8 @@ export default async function ProductPage({
                     {dict.product.supplierReviewsNote}
                   </p>
                   <ul className="mt-4 space-y-3">
-                    {shownSupplierReviews.slice(0, 20).map((r, i) => (
-                      <li key={i} className="rounded-xl border border-line bg-card/60 p-4">
+                    {shownSupplierReviews.slice(0, 20).map(({ review: r, index }) => (
+                      <li key={index} className="rounded-xl border border-line bg-card/60 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="inline-flex text-gold">
                             {[0, 1, 2, 3, 4].map((n) => (
@@ -283,7 +289,7 @@ export default async function ProductPage({
                         </p>
                         {r.images?.length ? (
                           <div className="mt-3 flex flex-wrap gap-2">
-                            {r.images.map((src, n) => (
+                            {r.images.map((_src, n) => (
                               // Through our own proxy, so the supplier's
                               // hostname never reaches the browser. Plain
                               // img: next/image would need their host in
@@ -292,7 +298,7 @@ export default async function ProductPage({
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
                                 key={n}
-                                src={`/api/review-image?u=${encodeURIComponent(src)}`}
+                                src={`/api/review-image?p=${encodeURIComponent(product.id)}&r=${index}&i=${n}`}
                                 alt=""
                                 loading="lazy"
                                 decoding="async"

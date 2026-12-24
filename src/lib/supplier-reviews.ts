@@ -104,7 +104,17 @@ export function isUnsuitable(text: string): boolean {
   return UNSUITABLE_TERMS.some((term) => haystack.includes(term));
 }
 
-/** The reviews worth showing: the ones about the product, and nothing else. */
-export function withoutDeliveryTalk(reviews: SupplierReview[]): SupplierReview[] {
-  return reviews.filter((r) => !mentionsDelivery(r.text) && !isUnsuitable(r.text));
+/**
+ * The reviews worth showing: the ones about the product, and nothing else.
+ *
+ * Each keeps the position it had in storage, because a reviewer's photo is
+ * addressed by that position rather than by its URL -- see the review-image
+ * route for why.
+ */
+export function withoutDeliveryTalk(
+  reviews: SupplierReview[],
+): Array<{ review: SupplierReview; index: number }> {
+  return reviews
+    .map((review, index) => ({ review, index }))
+    .filter(({ review }) => !mentionsDelivery(review.text) && !isUnsuitable(review.text));
 }

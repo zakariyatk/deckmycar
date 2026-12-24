@@ -1,46 +1,52 @@
+import { internalProductById } from "@/lib/catalog";
+
 /**
  * Serves a reviewer's photo through this site's own domain.
  *
- * Product photos are downloaded and re-hosted, which is better, but review
- * photos cannot be: they arrive whenever the admin refreshes reviews, and a
- * server on shared hosting cannot commit files to the repository. So they
- * are proxied instead. The customer's browser only ever sees
- * deckmycar.adddots.com, which is the point -- the whole catalogue was moved
- * off the supplier's CDN precisely so their name is not in the page source.
+ * Addressed by position -- product, review, image -- and never by URL. An
+ * earlier version took the supplier's URL in a query string, which put
+ * their hostname straight back into the page source that the whole
+ * re-hosting exercise removed, and made this endpoint fetch whatever it was
+ * handed. Now the only URLs it can reach are ones already stored in our own
+ * database, so there is no open relay here and nothing to leak.
  *
- * This is an allowlist, not a proxy. Anything that is not an image on a host
- * we already source from is refused, because a fetcher that takes any URL
- * from a query string is an open relay into whatever the server can reach.
+ * Product photos are downloaded and re-hosted instead, which is better.
+ * Review photos cannot be: they arrive whenever the admin refreshes
+ * reviews, and a server on shared hosting cannot commit files to the repo.
  */
 
-const ALLOWED_HOST_SUFFIXES = [
-  ".cjdropshipping.com",
-  ".aliyuncs.com",
-];
-
+const ALLOWED_HOST_SUFFIXES = [".cjdropshipping.com", ".aliyuncs.com"];
 const MAX_BYTES = 3 * 1024 * 1024;
 
-function allowed(raw: string): URL | null {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "https:") return null;
-  const host = url.hostname.toLowerCase();
-  const ok = ALLOWED_HOST_SUFFIXES.some(
-    (suffix) => host === suffix.slice(1) || host.endsWith(suffix),
-  );
-  return ok ? url : null;
-}
-
 export async function GET(request: Request) {
-  const raw = new URL(request.url).searchParams.get("u");
-  if (!raw) return new Response("Missing u", { status: 400 });
+  const params = new URL(request.url).searchParams;
+  const productId = params.get("p") ?? "";
+  const reviewIndex = Number(params.get("r"));
+  const imageIndex = Number(params.get("i"));
 
-  const target = allowed(raw);
-  if (!target) return new Response("Not an allowed image host", { status: 400 });
+  if (!productId || !Number.isInteger(reviewIndex) || !Number.isInteger(imageIndex)) {
+    return new Response("Bad reference", { status: 400 });
+  }
+
+  const product = await internalProductById(productId);
+  const source = product?.supplierReviews?.[reviewIndex]?.images?.[imageIndex];
+  if (!source) return new Response("No such image", { status: 404 });
+
+  // Belt and braces. The URL came from our own database, but a supplier
+  // controls what goes into it, so the host is still checked.
+  let target: URL;
+  try {
+    target = new URL(source);
+  } catch {
+    return new Response("Unusable source", { status: 502 });
+  }
+  const host = target.hostname.toLowerCase();
+  if (
+    target.protocol !== "https:" ||
+    !ALLOWED_HOST_SUFFIXES.some((s) => host === s.slice(1) || host.endsWith(s))
+  ) {
+    return new Response("Unusable source", { status: 502 });
+  }
 
   let upstream: Response;
   try {
@@ -59,15 +65,11 @@ export async function GET(request: Request) {
   }
 
   const body = await upstream.arrayBuffer();
-  if (body.byteLength > MAX_BYTES) {
-    return new Response("Too large", { status: 502 });
-  }
+  if (body.byteLength > MAX_BYTES) return new Response("Too large", { status: 502 });
 
   return new Response(body, {
     headers: {
       "content-type": type,
-      // These never change: the supplier mints a new URL rather than
-      // editing a photo in place.
       "cache-control": "public, max-age=31536000, immutable",
       "content-length": String(body.byteLength),
       "x-content-type-options": "nosniff",
