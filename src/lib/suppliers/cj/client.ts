@@ -1,6 +1,8 @@
 import "server-only";
 
 import type {
+  CjComment,
+  CjReviewDigest,
   CjCreateOrderRequest,
   CjListProduct,
   CjCreateOrderResponse,
@@ -186,6 +188,62 @@ async function request<T>(
     );
   }
   return envelope.data as T;
+}
+
+/**
+ * The reviews on a supplier's listing, summarised for a sourcing decision.
+ *
+ * Never for the storefront. These are buyers of the original listing, in
+ * other countries and other years, and showing them as this shop's reviews
+ * would be a lie about the business -- see docs/CJDROPSHIPPING.md, which
+ * records what the data actually looked like when it was checked.
+ *
+ * Returns null rather than throwing. A missing review is a missing nicety;
+ * it must never be the reason an import fails.
+ */
+export async function cjReviewDigest(
+  pid: string,
+  name: string,
+): Promise<CjReviewDigest | null> {
+  try {
+    const data = await request<{ total?: number; list?: CjComment[] }>(
+      "/product/productComments",
+      { method: "GET", query: { pid, pageNum: 1, pageSize: 50 } },
+    );
+
+    const list = Array.isArray(data?.list) ? data.list : [];
+    const total = typeof data?.total === "number" ? data.total : list.length;
+    if (total === 0) return { name, count: 0, average: null, unhappyPercent: null, lowest: [] };
+
+    const scored = list.filter((c) => typeof c.score === "number");
+    const average = scored.length
+      ? Math.round((scored.reduce((sum, c) => sum + (c.score as number), 0) / scored.length) * 10) / 10
+      : null;
+    const unhappy = scored.filter((c) => (c.score as number) <= 3).length;
+
+    const lowest = scored
+      .slice()
+      .sort((a, b) => (a.score as number) - (b.score as number))
+      .filter((c) => (c.score as number) <= 3)
+      .slice(0, 3)
+      .map((c) => ({
+        score: c.score as number,
+        text: (c.comment ?? "").replace(/\s+/g, " ").trim().slice(0, 160),
+        country: (c.countryCode ?? "").toUpperCase(),
+        year: (c.commentDate ?? "").slice(0, 4),
+      }))
+      .filter((c) => c.text.length > 0);
+
+    return {
+      name,
+      count: total,
+      average,
+      unhappyPercent: scored.length ? Math.round((unhappy / scored.length) * 100) : null,
+      lowest,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**

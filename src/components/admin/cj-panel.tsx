@@ -299,6 +299,49 @@ export function CjPanel({
                 ))}
               </ul>
             ) : null}
+            {state.reviews?.length ? (
+              <div className="space-y-2 rounded-lg border border-line bg-bg/40 p-3">
+                <p className="text-[12px] leading-snug text-muted">
+                  <span className="text-fg">What buyers of the supplier&apos;s listing said.</span>{" "}
+                  Not your customers: they bought the original product, in other countries
+                  and other years, and none of this reaches the storefront. It is here so a
+                  bad product can be spotted before you stock it. Worst first.
+                </p>
+                {state.reviews.map((r) => (
+                  <div
+                    key={r.name}
+                    className="border-t border-line pt-2 first:border-0 first:pt-0"
+                  >
+                    <p className="text-[12.5px] text-fg">
+                      {r.name.slice(0, 60)}
+                      <span className="text-muted">
+                        {" \u2014 "}
+                        {r.average !== null ? `${r.average.toFixed(1)}/5` : "no score"} from{" "}
+                        {r.count} {r.count === 1 ? "review" : "reviews"}
+                        {r.unhappyPercent !== null && r.unhappyPercent > 0
+                          ? `, ${r.unhappyPercent}% at three stars or below`
+                          : ""}
+                      </span>
+                    </p>
+                    {r.lowest.length ? (
+                      <ul className="mt-1 space-y-0.5">
+                        {r.lowest.map((c, i) => (
+                          <li key={i} className="text-[12px] leading-snug text-warn">
+                            {c.score}
+                            {"\u2605 "}
+                            {c.country} {c.year} {"\u2014"} &ldquo;{c.text}&rdquo;
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-0.5 text-[12px] text-muted">
+                        Nothing at three stars or below.
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : null}
             <Textarea
               readOnly
               rows={10}

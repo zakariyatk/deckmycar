@@ -12,6 +12,7 @@ import {
   cjCreateOrder,
   cjListRows,
   cjFreightQuote,
+  cjReviewDigest,
   cjOrderDetail,
   cjProductDetail,
   cjSandboxMode,
@@ -23,6 +24,7 @@ import { buildCjOrder } from "../suppliers/cj/fulfil";
 import { cjSyncable, syncCjProducts } from "../suppliers/cj/sync";
 import { cjProductToRow, parseCjPrice, tidyTitle } from "../suppliers/cj/map";
 import type { CjPanelState } from "../suppliers/cj/state";
+import type { CjReviewDigest } from "../suppliers/cj/types";
 import { CATEGORIES } from "@/data/categories";
 import {
   appendOrderTimeline,
@@ -688,15 +690,18 @@ async function prepareOneCjProduct(
     destCountryCode: string;
     listedStock: number | null;
   },
-): Promise<{ row: Record<string, string>; notes: string[] }> {
+): Promise<{ row: Record<string, string>; notes: string[]; reviews: CjReviewDigest | null }> {
   const detail = await cjProductDetail(pid);
   const vid = detail.variants?.[0]?.vid;
 
-  const [stockFromCj, freight] = await Promise.all([
+  // Reviews ride along in the same round trip, so the slowest part of
+  // preparing a batch does not get slower for carrying them.
+  const [stockFromCj, freight, reviews] = await Promise.all([
     vid ? cjVariantStock(vid) : Promise.resolve(null),
     vid
       ? cjFreightQuote({ vid, destCountryCode: options.destCountryCode })
       : Promise.resolve(null),
+    cjReviewDigest(pid, detail.productNameEn || pid),
   ]);
 
   const { row, notes } = cjProductToRow(detail, {
@@ -714,6 +719,7 @@ async function prepareOneCjProduct(
       Object.entries(row).filter(([, v]) => v !== ""),
     ) as Record<string, string>,
     notes,
+    reviews,
   };
 }
 
@@ -818,6 +824,7 @@ export async function cjPanelAction(
     const rows: Array<Record<string, string>> = [];
     const notes: string[] = [];
     const failed: string[] = [];
+    const reviews: CjReviewDigest[] = [];
 
     for (const pid of pids) {
       try {
@@ -830,6 +837,7 @@ export async function cjPanelAction(
           listedStock: listed.get(pid) ?? null,
         });
         rows.push(prepared.row);
+        if (prepared.reviews && prepared.reviews.count > 0) reviews.push(prepared.reviews);
         for (const note of prepared.notes) {
           // One copy of each kind of warning: fifteen identical lines
           // about the exchange rate teach nobody anything.
@@ -853,6 +861,7 @@ export async function cjPanelAction(
       keyword: str(formData, "keyword"),
       document: JSON.stringify(rows, null, 1),
       notes: failed.length > 0 ? [...notes, `Could not prepare: ${failed.join(" ")}`] : notes,
+      reviews: reviews.sort((a, b) => (b.unhappyPercent ?? 0) - (a.unhappyPercent ?? 0)),
       notice:
         rows.length === 1
           ? `Prepared "${rows[0].name}". Review it below, edit anything, then check and import it.`

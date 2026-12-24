@@ -1,3 +1,4 @@
+import type { CjReviewDigest } from "./types";
 import type { CategorySlug } from "@/lib/types";
 
 /* =========================================================================
@@ -53,6 +54,11 @@ export interface CjPanelState {
   document?: string;
   /** Things worth knowing about the prepared row before importing it. */
   notes?: string[];
+  /**
+   * What buyers of the supplier's listing said. Shown to the operator at
+   * the moment of deciding whether to stock something, and nowhere else.
+   */
+  reviews?: CjReviewDigest[];
   /** What a sync found and applied. */
   sync?: {
     checked: number;

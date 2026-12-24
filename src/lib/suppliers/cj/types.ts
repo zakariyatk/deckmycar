@@ -178,3 +178,30 @@ export interface CjProductSummary {
   supplierPrice: number | null;
   inventory: number | null;
 }
+
+/** One review as CJ returns it, from the supplier's own listing. */
+export interface CjComment {
+  commentId?: number;
+  comment?: string | null;
+  score?: number | null;
+  countryCode?: string | null;
+  commentDate?: string | null;
+  commentUser?: string | null;
+}
+
+/**
+ * What the buyers of a supplier's listing said, reduced to what helps a
+ * sourcing decision.
+ *
+ * These people are not this shop's customers, so none of this reaches the
+ * storefront. It exists so a bad product can be spotted before it is listed.
+ */
+export interface CjReviewDigest {
+  name: string;
+  count: number;
+  average: number | null;
+  /** Share of reviews at three stars or below, as a percentage. */
+  unhappyPercent: number | null;
+  /** The lowest-scored comments: the ones actually worth reading. */
+  lowest: { score: number; text: string; country: string; year: string }[];
+}
