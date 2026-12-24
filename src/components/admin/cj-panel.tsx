@@ -214,20 +214,52 @@ export function CjPanel({
               )}
             </p>
           ) : (
+            <form action={action} className="space-y-3">
+              <input type="hidden" name="intent" value="prepare" />
+              <input type="hidden" name="keyword" value={state.keyword ?? ""} />
+              <input type="hidden" name="category" value={state.category ?? ""} />
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[12.5px] text-muted">
+                  Tick what is worth having, then prepare them together. Stock and a
+                  shipping quote are fetched per product, so a long list takes a moment.
+                </p>
+                <Button type="submit" variant="secondary" size="sm" disabled={pending}>
+                  {pending ? "Preparing…" : "Prepare selected"}
+                </Button>
+              </div>
+
             <div className="max-h-[460px] overflow-auto rounded-xl border border-line">
               <Table>
                 <thead>
                   <tr>
+                    <Th>Take</Th>
                     <Th>Product</Th>
                     <Th align="end">CJ price</Th>
                     <Th align="end">Suggested</Th>
                     <Th align="end">Stock</Th>
-                    <Th align="end">Prepare</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {state.results.map((hit) => (
                     <tr key={hit.pid}>
+                      <Td>
+                        <input
+                          type="checkbox"
+                          name="pid"
+                          value={hit.pid}
+                          // Products CJ has none of are left unticked: they
+                          // would import as out of stock and sell nothing.
+                          defaultChecked={(hit.inventory ?? 0) > 0}
+                          className="size-4 accent-gold"
+                          aria-label={`Prepare ${hit.name}`}
+                        />
+                        <input
+                          type="hidden"
+                          name="stockFor"
+                          value={`${hit.pid}:${hit.inventory ?? ""}`}
+                        />
+                      </Td>
                       <Td>
                         <div className="text-fg">{hit.name || "(untitled)"}</div>
                         <div className="mt-0.5 font-mono text-[11px] text-faint">{hit.sku}</div>
@@ -241,27 +273,13 @@ export function CjPanel({
                       <Td align="end" className="whitespace-nowrap text-muted">
                         {hit.inventory ?? "—"}
                       </Td>
-                      <Td align="end">
-                        <form action={action}>
-                          <input type="hidden" name="intent" value="prepare" />
-                          <input type="hidden" name="pid" value={hit.pid} />
-                          <input
-                            type="hidden"
-                            name="inventory"
-                            value={hit.inventory ?? ""}
-                          />
-                          <input type="hidden" name="keyword" value={state.keyword ?? ""} />
-                          <input type="hidden" name="category" value={state.category ?? ""} />
-                          <Button type="submit" variant="ghost" size="sm" disabled={pending}>
-                            Prepare
-                          </Button>
-                        </form>
-                      </Td>
+
                     </tr>
                   ))}
                 </tbody>
               </Table>
             </div>
+            </form>
           )
         ) : null}
 

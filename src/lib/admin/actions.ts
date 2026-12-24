@@ -670,6 +670,53 @@ function cjSettings() {
  * by the ordinary button — so a supplier cannot put anything on the
  * storefront by a route a person could not have typed by hand.
  */
+/**
+ * Turns one CJ product into an import row.
+ *
+ * Three calls, because CJ spreads the facts across three endpoints: the
+ * detail for names and images, the stock endpoint because the detail
+ * carries no inventory on this account, and a freight quote because CJ's
+ * shipping routinely costs more than the product.
+ */
+async function prepareOneCjProduct(
+  pid: string,
+  options: {
+    category: CategorySlug;
+    fxRate: number;
+    markup: number;
+    brand: string;
+    destCountryCode: string;
+    listedStock: number | null;
+  },
+): Promise<{ row: Record<string, string>; notes: string[] }> {
+  const detail = await cjProductDetail(pid);
+  const vid = detail.variants?.[0]?.vid;
+
+  const [stockFromCj, freight] = await Promise.all([
+    vid ? cjVariantStock(vid) : Promise.resolve(null),
+    vid
+      ? cjFreightQuote({ vid, destCountryCode: options.destCountryCode })
+      : Promise.resolve(null),
+  ]);
+
+  const { row, notes } = cjProductToRow(detail, {
+    category: options.category,
+    fxRate: options.fxRate,
+    markup: options.markup,
+    fallbackBrand: options.brand,
+    knownStock: stockFromCj ?? options.listedStock ?? null,
+    freightQar: freight ? Math.round(freight.usd * options.fxRate * 100) / 100 : null,
+    freightMethod: freight?.method ?? null,
+  });
+
+  return {
+    row: Object.fromEntries(
+      Object.entries(row).filter(([, v]) => v !== ""),
+    ) as Record<string, string>,
+    notes,
+  };
+}
+
 export async function cjPanelAction(
   _state: CjPanelState,
   formData: FormData,
@@ -750,51 +797,67 @@ export async function cjPanelAction(
   const settings = await readSettings();
 
   if (str(formData, "intent") === "prepare") {
-    const pid = str(formData, "pid");
-    if (!pid) return { phase: "idle", error: "No product was chosen." };
-    try {
-      const detail = await cjProductDetail(pid);
+    // One product or a tickbox full of them. Sourcing is done in batches —
+    // you search a term, look down the stock column and take the four
+    // worth having — and doing that one round trip at a time is how a
+    // catalogue stays at one product.
+    const pids = formData
+      .getAll("pid")
+      .map((v) => String(v))
+      .filter(Boolean);
+    if (pids.length === 0) return { phase: "idle", error: "No product was chosen." };
 
-      // /product/query carries no inventory on this account, so ask the
-      // stock endpoint, and fall back to the figure the search listing
-      // already showed. Without this the row would claim a stock level
-      // nobody confirmed.
-      const vid = detail.variants?.[0]?.vid;
-      const listedStock = Number(str(formData, "inventory"));
-      const knownStock =
-        (vid ? await cjVariantStock(vid) : null) ??
-        (Number.isFinite(listedStock) && str(formData, "inventory") !== "" ? listedStock : null);
+    const listed = new Map(
+      formData
+        .getAll("stockFor")
+        .map((v) => String(v).split(":"))
+        .filter((parts) => parts.length === 2)
+        .map(([id, n]) => [id, Number(n)] as const),
+    );
 
-      // Shipping, because CJ's freight regularly exceeds the item price and
-      // a selling price built on the item alone is not a margin.
-      const freight = vid
-        ? await cjFreightQuote({ vid, destCountryCode: settings.defaultCountry || "QA" })
-        : null;
+    const rows: Array<Record<string, string>> = [];
+    const notes: string[] = [];
+    const failed: string[] = [];
 
-      const { row, notes } = cjProductToRow(detail, {
-        category,
-        fxRate,
-        markup,
-        fallbackBrand: settings.businessName,
-        knownStock,
-        freightQar: freight ? Math.round(freight.usd * fxRate * 100) / 100 : null,
-        freightMethod: freight?.method ?? null,
-      });
-      const clean = Object.fromEntries(Object.entries(row).filter(([, v]) => v !== ""));
-      return {
-        phase: "prepared",
-        category,
-        keyword: str(formData, "keyword"),
-        document: JSON.stringify([clean], null, 1),
-        notes,
-        notice: `Prepared "${row.name}". Review it below, edit anything, then check and import it.`,
-      };
-    } catch (err) {
+    for (const pid of pids) {
+      try {
+        const prepared = await prepareOneCjProduct(pid, {
+          category,
+          fxRate,
+          markup,
+          brand: settings.businessName,
+          destCountryCode: settings.defaultCountry || "QA",
+          listedStock: listed.get(pid) ?? null,
+        });
+        rows.push(prepared.row);
+        for (const note of prepared.notes) {
+          // One copy of each kind of warning: fifteen identical lines
+          // about the exchange rate teach nobody anything.
+          if (!notes.includes(note)) notes.push(note);
+        }
+      } catch (err) {
+        failed.push(`${pid}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    if (rows.length === 0) {
       return {
         phase: "idle",
-        error: `CJ rejected the request: ${err instanceof Error ? err.message : String(err)}`,
+        error: `CJ rejected every request. ${failed.join(" ")}`,
       };
     }
+
+    return {
+      phase: "prepared",
+      category,
+      keyword: str(formData, "keyword"),
+      document: JSON.stringify(rows, null, 1),
+      notes: failed.length > 0 ? [...notes, `Could not prepare: ${failed.join(" ")}`] : notes,
+      notice:
+        rows.length === 1
+          ? `Prepared "${rows[0].name}". Review it below, edit anything, then check and import it.`
+          : `Prepared ${rows.length} products. Review them below — the titles and descriptions are still CJ's, and those are the two things worth your own words.`,
+    };
   }
 
   const keyword = str(formData, "keyword");
