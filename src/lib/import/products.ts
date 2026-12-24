@@ -473,6 +473,9 @@ function prepareRow(
   const description = text(raw, "description");
 
   const product: Product = {
+    // Filled in from the supplier's API afterwards, not from the file: an
+    // operator typing a spreadsheet does not have these to hand.
+    supplierReviews: [],
     id,
     slug,
     name,

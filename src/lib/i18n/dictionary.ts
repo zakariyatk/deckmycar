@@ -87,6 +87,9 @@ export const dictionary = {
       noReviews: "No reviews yet",
       noReviewsBody:
         "This product has not been reviewed yet. Reviews appear here once verified customers leave them.",
+      supplierReviews: "Reviews from the supplier's listing",
+      supplierReviewsNote:
+        "Written by people who bought this product from the supplier, not from DeckMyCar. We show them because they are useful, and say where they came from because they are not ours.",
       writeReview: "Write a review",
       universalFit: "Universal fit",
       vehicleSpecific: "Vehicle-specific fit",
@@ -351,6 +354,9 @@ export const dictionary = {
       noReviews: "لا توجد تقييمات بعد",
       noReviewsBody:
         "لم يتم تقييم هذا المنتج بعد. تظهر التقييمات هنا بعد أن يضيفها عملاء موثّقون.",
+      supplierReviews: "تقييمات من قائمة المورّد",
+      supplierReviewsNote:
+        "كتبها أشخاص اشتروا هذا المنتج من المورّد وليس من ديك ماي كار. نعرضها لفائدتها، ونوضّح مصدرها لأنها ليست تقييماتنا.",
       writeReview: "اكتب تقييماً",
       universalFit: "يناسب جميع السيارات",
       vehicleSpecific: "مخصص لسيارات محددة",

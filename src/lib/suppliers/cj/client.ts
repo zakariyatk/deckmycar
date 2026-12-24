@@ -12,6 +12,7 @@ import type {
   CjProductDetail,
   CjTokens,
 } from "./types";
+import type { SupplierReview } from "@/lib/types";
 import { readCjAuth, writeCjAuth } from "@/lib/db";
 
 /* =========================================================================
@@ -188,6 +189,49 @@ async function request<T>(
     );
   }
   return envelope.data as T;
+}
+
+/**
+ * Every review on a supplier's listing, in the shape the storefront stores.
+ *
+ * Cached into the product row by an admin refresh, never called from a page
+ * render: CJ rate-limits a free account to one request a second.
+ *
+ * Reviews with no text are dropped. A bare star with no words says nothing
+ * to a shopper and only pads the count.
+ */
+export async function cjProductReviews(pid: string): Promise<SupplierReview[]> {
+  const out: SupplierReview[] = [];
+
+  // Two pages is 100 reviews, which is far more than a product page shows
+  // and keeps a refresh over the whole catalogue to a sane number of calls.
+  for (const pageNum of [1, 2]) {
+    let data: { total?: number; list?: CjComment[] } | null = null;
+    try {
+      data = await request<{ total?: number; list?: CjComment[] }>(
+        "/product/productComments",
+        { method: "GET", query: { pid, pageNum, pageSize: 50 } },
+      );
+    } catch {
+      break;
+    }
+
+    const list = Array.isArray(data?.list) ? data.list : [];
+    for (const c of list) {
+      const text = (c.comment ?? "").replace(/\s+/g, " ").trim();
+      const rating = typeof c.score === "number" ? c.score : null;
+      if (!text || rating === null) continue;
+      out.push({
+        text: text.slice(0, 600),
+        rating: Math.max(1, Math.min(5, Math.round(rating))),
+        country: (c.countryCode ?? "").toUpperCase().slice(0, 2),
+        date: (c.commentDate ?? "").slice(0, 10),
+      });
+    }
+    if (list.length < 50) break;
+  }
+
+  return out;
 }
 
 /**

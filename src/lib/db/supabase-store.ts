@@ -10,6 +10,7 @@ import type {
   Product,
   PromoBanner,
   StoreSettings,
+  SupplierReview,
 } from "../types";
 import { DEFAULT_SETTINGS } from "../settings";
 import type { CjStoredAuth, ImportOutcome, ProductOverride } from "./local-store";
@@ -475,6 +476,9 @@ function productFromRows(p: Row, supplier: Row | undefined): Product {
     },
     images: (p.images as string[]) ?? [],
     video: (p.video as string | null) ?? null,
+    supplierReviews: Array.isArray(p.supplier_reviews)
+      ? (p.supplier_reviews as Product["supplierReviews"])
+      : [],
     stock: p.stock as Product["stock"],
     listedAt: String(p.listed_at),
     featured: Boolean(p.featured),
@@ -551,6 +555,10 @@ export async function saveImportedProducts(
       fitment_vehicles: p.fitment.vehicles,
       images: p.images,
       video: p.video,
+      // Only written when there is something to write. Upsert leaves an
+      // omitted column alone on update, so re-importing a product keeps the
+      // reviews already fetched for it instead of clearing them.
+      ...(p.supplierReviews?.length ? { supplier_reviews: p.supplierReviews } : {}),
       stock: p.stock,
       featured: p.featured,
       best_seller: p.bestSeller,
@@ -582,6 +590,25 @@ export async function saveImportedProducts(
     else created += 1;
   }
   return { created, updated, total: after.length };
+}
+
+/**
+ * Replace a product's cached supplier reviews.
+ *
+ * Its own function rather than part of the import, because reviews come
+ * from the supplier's API on a refresh the operator asks for, not from the
+ * spreadsheet an operator types.
+ */
+export async function setSupplierReviews(
+  id: string,
+  reviews: SupplierReview[],
+): Promise<boolean> {
+  const res = await client()
+    .from("products")
+    .update({ supplier_reviews: reviews, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("id");
+  return (orThrow<Row[]>("supplier reviews", res) ?? []).length > 0;
 }
 
 export async function deleteImportedProduct(id: string): Promise<boolean> {

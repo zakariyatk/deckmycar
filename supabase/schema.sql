@@ -70,6 +70,11 @@ create table if not exists public.products (
   units_sold         int not null default 0,
   is_demo            boolean not null default false,
   published          boolean not null default true,
+  -- Reviews from the supplier's listing, cached here rather than fetched
+  -- per page view: a free CJ account allows one request a second. Not this
+  -- shop's own customers, so the storefront shows them in their own section
+  -- and never counts them into the shop's rating.
+  supplier_reviews   jsonb not null default '[]'::jsonb,
   listed_at          timestamptz not null default now(),
   updated_at         timestamptz not null default now()
 );

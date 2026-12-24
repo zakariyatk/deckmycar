@@ -222,6 +222,47 @@ export default async function ProductPage({
                   ))}
                 </ul>
               )}
+
+              {/* The supplier's own buyers. Kept in their own block, after
+                  the real ones, and never counted into the rating above:
+                  these people bought from the supplier, not from us. */}
+              {product.supplierReviews.length > 0 ? (
+                <div className="mt-8 border-t border-line pt-6">
+                  <h3 className="font-display text-[15px] text-fg">
+                    {dict.product.supplierReviews} ({product.supplierReviews.length})
+                  </h3>
+                  <p className="mt-1.5 text-[12.5px] leading-snug text-faint">
+                    {dict.product.supplierReviewsNote}
+                  </p>
+                  <ul className="mt-4 space-y-3">
+                    {product.supplierReviews.slice(0, 20).map((r, i) => (
+                      <li key={i} className="rounded-xl border border-line bg-card/60 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex text-gold">
+                            {[0, 1, 2, 3, 4].map((n) => (
+                              <StarIcon
+                                key={n}
+                                width={13}
+                                height={13}
+                                fillLevel={n < r.rating ? 1 : 0}
+                              />
+                            ))}
+                          </span>
+                          <span className="text-[11.5px] text-faint">
+                            {[r.country, r.date.slice(0, 4)].filter(Boolean).join(" · ")}
+                          </span>
+                        </div>
+                        <p
+                          lang="und"
+                          className="mt-2 text-[13.5px] leading-relaxed text-muted"
+                        >
+                          {r.text}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </Panel>
           </div>
 

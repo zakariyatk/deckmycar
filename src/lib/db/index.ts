@@ -165,6 +165,8 @@ export const listImportedProducts: typeof localStore.listImportedProducts = (...
   (store().listImportedProducts as typeof localStore.listImportedProducts)(...args);
 export const saveImportedProducts: typeof localStore.saveImportedProducts = (...args) =>
   (store().saveImportedProducts as typeof localStore.saveImportedProducts)(...args);
+export const setSupplierReviews: typeof localStore.setSupplierReviews = (...args) =>
+  (store().setSupplierReviews as typeof localStore.setSupplierReviews)(...args);
 export const deleteImportedProduct: typeof localStore.deleteImportedProduct = (...args) =>
   (store().deleteImportedProduct as typeof localStore.deleteImportedProduct)(...args);
 export const readCjAuth: typeof localStore.readCjAuth = (...args) =>

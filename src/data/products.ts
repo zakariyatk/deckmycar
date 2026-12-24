@@ -72,6 +72,8 @@ function isoDaysAgo(days: number): string {
 
 function build(seed: Seed, index: number): Product {
   return {
+    // Sample products have no supplier, so no supplier reviews either.
+    supplierReviews: [],
     id: `dmc-${String(index + 1).padStart(4, "0")}`,
     slug: seed.slug,
     name: seed.name,

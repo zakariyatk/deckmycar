@@ -12,6 +12,7 @@ import {
   cjCreateOrder,
   cjListRows,
   cjFreightQuote,
+  cjProductReviews,
   cjReviewDigest,
   cjOrderDetail,
   cjProductDetail,
@@ -31,6 +32,7 @@ import {
   clearProductOverride,
   deleteDiscount,
   deleteImportedProduct,
+  setSupplierReviews,
   findOrderById,
   listDiscounts,
   listImportedProducts,
@@ -651,6 +653,54 @@ export async function toggleSampleProductsAction(formData: FormData) {
   back(
     "/admin/products/import",
     show ? "Sample products are back in the catalogue." : "Sample products are hidden.",
+  );
+}
+
+/**
+ * Refresh the cached supplier reviews for every imported CJ product.
+ *
+ * Reviews are stored on the product row, not fetched per page view: CJ
+ * rate-limits a free account to one request a second, which a storefront
+ * cannot live with. This is the only thing that writes them, and it runs
+ * when the operator asks.
+ *
+ * Deliberately gentle. One product at a time with a pause between, because
+ * the alternative is tripping the account's rate limit and getting nothing.
+ */
+export async function refreshSupplierReviewsAction() {
+  await requireAdmin();
+
+  if (!isCjConfigured()) {
+    back("/admin/products/import", "CJ is not connected, so there are no reviews to fetch.");
+  }
+
+  const products = await internalProducts();
+  let checked = 0;
+  let withReviews = 0;
+  let total = 0;
+
+  for (const product of products) {
+    const url = product.supplier?.url ?? "";
+    const pid = /-p-([^.]+)\.html/.exec(url)?.[1];
+    if (!pid) continue;
+
+    checked += 1;
+    const reviews = await cjProductReviews(pid);
+    await setSupplierReviews(product.id, reviews);
+    if (reviews.length > 0) {
+      withReviews += 1;
+      total += reviews.length;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+  }
+
+  invalidateOverrides();
+  revalidatePath("/", "layout");
+  back(
+    "/admin/products/import",
+    checked === 0
+      ? "No products have a supplier listing to read reviews from."
+      : `Read ${total} reviews across ${withReviews} of ${checked} products.`,
   );
 }
 

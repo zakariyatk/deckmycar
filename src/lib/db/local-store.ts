@@ -9,6 +9,7 @@ import type {
   PromoBanner,
   StockStatus,
   StoreSettings,
+  SupplierReview,
 } from "../types";
 import { DEFAULT_SETTINGS } from "../settings";
 import { storeLocation } from "./store-path";
@@ -365,6 +366,19 @@ export async function saveImportedProducts(
 }
 
 /** Removes one imported product. Seeded products cannot be deleted here. */
+/** Replace a product's cached supplier reviews. See the Postgres adapter. */
+export async function setSupplierReviews(
+  id: string,
+  reviews: SupplierReview[],
+): Promise<boolean> {
+  const db = await load();
+  const product = db.importedProducts.find((p) => p.id === id);
+  if (!product) return false;
+  product.supplierReviews = reviews;
+  await persist();
+  return true;
+}
+
 export async function deleteImportedProduct(id: string): Promise<boolean> {
   const db = await load();
   const before = db.importedProducts.length;

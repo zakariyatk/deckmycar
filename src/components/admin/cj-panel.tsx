@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { cjPanelAction } from "@/lib/admin/actions";
+import { cjPanelAction, refreshSupplierReviewsAction } from "@/lib/admin/actions";
 import { CJ_PANEL_IDLE, type CjPanelState } from "@/lib/suppliers/cj/state";
 import { CATEGORIES } from "@/data/categories";
 import { Button } from "@/components/ui/primitives";
@@ -81,6 +81,21 @@ export function CjPanel({
             {state.notice}
           </div>
         ) : null}
+
+        <form
+          action={refreshSupplierReviewsAction}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-2 bg-ink-2 px-4 py-3"
+        >
+          <p className="max-w-[46ch] text-[12.5px] leading-relaxed text-muted">
+            Fetch the reviews on each supplier listing and store them. They appear on
+            the product page in their own section, after your own, labelled with the
+            country and year. One call per product with a pause between, so a full
+            catalogue takes a minute.
+          </p>
+          <Button type="submit" variant="ghost" size="sm">
+            Refresh supplier reviews
+          </Button>
+        </form>
 
         <form
           action={action}

@@ -93,6 +93,16 @@ export interface Product {
    * every product page.
    */
   video: string | null;
+
+  /**
+   * Reviews written by buyers of the supplier's original listing.
+   *
+   * Not this shop's customers. They are shown in their own section, after
+   * any real ones, each labelled with the country and year it was written,
+   * and they never contribute to the shop's own star rating or to the
+   * AggregateRating in structured data, which has to be the site's own.
+   */
+  supplierReviews: SupplierReview[];
   stock: StockStatus;
   /** ISO date the product was listed. Drives "New Arrivals". */
   listedAt: string;
@@ -337,4 +347,14 @@ export interface StoreSettings {
    * never deleted, so this is reversible.
    */
   showSampleProducts: boolean;
+}
+
+/** One review from the supplier's listing, kept only in the fields we show. */
+export interface SupplierReview {
+  text: string;
+  rating: number;
+  /** ISO 3166 country of the buyer, as the supplier recorded it. */
+  country: string;
+  /** ISO date. */
+  date: string;
 }
