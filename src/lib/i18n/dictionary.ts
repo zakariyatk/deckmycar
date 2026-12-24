@@ -206,6 +206,11 @@ export const dictionary = {
       productSingular: "product",
       noResults: "No products match these filters",
       noResultsBody: "Try widening the price range or clearing a filter.",
+      // Shown when the category itself is empty rather than filtered down
+      // to nothing. "No products match these filters" with no filters set
+      // sends people hunting for a filter that was never applied.
+      emptyCategory: "Nothing in here yet",
+      emptyCategoryBody: "We are still building this part of the range. Have a look at what is in stock now.",
       min: "Min",
       max: "Max",
       anyRating: "Any rating",
@@ -465,6 +470,8 @@ export const dictionary = {
       productSingular: "منتج",
       noResults: "لا توجد منتجات مطابقة",
       noResultsBody: "جرّب توسيع نطاق السعر أو إزالة أحد عوامل التصفية.",
+      emptyCategory: "لا يوجد شيء هنا بعد",
+      emptyCategoryBody: "ما زلنا نضيف إلى هذا القسم. اطّلع على المتوفر حالياً.",
       min: "الأدنى",
       max: "الأعلى",
       anyRating: "أي تقييم",

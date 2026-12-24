@@ -139,14 +139,23 @@ export async function CatalogView({
           ) : null}
 
           {pageItems.length === 0 ? (
+            // An empty category and a filter that excluded everything are
+            // different problems. Offering "Clear all" to someone who set no
+            // filters sends them round the same empty page again.
             <EmptyState
               icon={<BoxIcon width={22} height={22} />}
-              title={dict.shop.noResults}
-              body={dict.shop.noResultsBody}
+              title={source.length === 0 ? dict.shop.emptyCategory : dict.shop.noResults}
+              body={source.length === 0 ? dict.shop.emptyCategoryBody : dict.shop.noResultsBody}
               action={
-                <Link href={basePath} className={buttonClass("secondary", "md")}>
-                  {dict.shop.clearAll}
-                </Link>
+                source.length === 0 ? (
+                  <Link href="/shop" className={buttonClass("secondary", "md")}>
+                    {dict.nav.shopAll}
+                  </Link>
+                ) : (
+                  <Link href={basePath} className={buttonClass("secondary", "md")}>
+                    {dict.shop.clearAll}
+                  </Link>
+                )
               }
             />
           ) : (

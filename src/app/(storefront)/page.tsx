@@ -76,20 +76,26 @@ export default async function HomePage() {
         <CategoryGrid dict={dict} locale={locale} counts={counts} />
       </section>
 
-      {/* --- Trending --- */}
-      <section className="shell py-16 lg:py-20">
-        <SectionHeading
-          eyebrow={dict.nav.bestSellers}
-          title={dict.sections.trending}
-          subtitle={dict.sections.trendingSub}
-          action={
-            <Link href="/shop?sort=featured" className={buttonClass("secondary", "md")}>
-              {dict.common.viewAll}
-            </Link>
-          }
-        />
-        <ProductGrid products={trending} ratings={ratings} priorityCount={4} />
-      </section>
+      {/* --- Trending ---
+          Gated like the best-sellers rail below it. A shop with nothing
+          featured yet would otherwise print "What drivers in Qatar are
+          fitting right now" over empty space, beside a View all button
+          leading nowhere. Feature products in the admin and it returns. */}
+      {trending.length > 0 ? (
+        <section className="shell py-16 lg:py-20">
+          <SectionHeading
+            eyebrow={dict.nav.bestSellers}
+            title={dict.sections.trending}
+            subtitle={dict.sections.trendingSub}
+            action={
+              <Link href="/shop?sort=featured" className={buttonClass("secondary", "md")}>
+                {dict.common.viewAll}
+              </Link>
+            }
+          />
+          <ProductGrid products={trending} ratings={ratings} priorityCount={4} />
+        </section>
+      ) : null}
 
       {/* --- Best sellers rail --- */}
       {best.length > 0 ? (
