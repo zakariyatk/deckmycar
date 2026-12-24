@@ -151,6 +151,26 @@ numbers and addresses.
 
 ---
 
+## 4b. Check the specs against the photos
+
+The supplier's title is marketing, not a datasheet. One charger came
+through titled "Car Charger 200W Super Multifunctional"; its own product
+photo, in large red type, said **60W**, twice, with a per-brand
+fast-charge table topping out at 22.5W. It was listed at 200W until the
+photos were downloaded and actually looked at.
+
+So before writing a line of copy, open the images. The supplier's own
+artwork usually carries the real figures, and where it disagrees with
+the title, believe the artwork. Where neither is legible, leave the
+number out: a listing that does not mention wattage still sells, while
+one that claims three times the real figure comes back as a refund and
+a bad review.
+
+Expect the photos themselves to be supplier marketing collateral with
+English text burned in, some of it broken, and some showing bundles the
+listing does not include. Pick the cleanest shot as the first image,
+because that is the card everyone sees.
+
 ## 5. Writing the copy
 
 This is the part that makes the difference, and the part most dropshipping
