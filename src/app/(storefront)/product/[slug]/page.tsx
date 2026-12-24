@@ -198,13 +198,26 @@ export default async function ProductPage({
             ) : null}
 
             {/* Reviews — genuinely empty until customers write them. */}
-            <Panel id="reviews" title={`${dict.product.reviews} (${rating.count})`}>
+            <Panel
+              id="reviews"
+              title={
+                rating.count > 0
+                  ? `${dict.product.reviews} (${rating.count})`
+                  : dict.product.reviews
+              }
+            >
               {reviews.length === 0 ? (
-                <EmptyState
-                  icon={<StarIcon width={20} height={20} fillLevel={0} />}
-                  title={dict.product.noReviews}
-                  body={dict.product.noReviewsBody}
-                />
+                shownSupplierReviews.length > 0 ? (
+                  <p className="text-[13px] leading-snug text-muted">
+                    {dict.product.noReviewsShort}
+                  </p>
+                ) : (
+                  <EmptyState
+                    icon={<StarIcon width={20} height={20} fillLevel={0} />}
+                    title={dict.product.noReviews}
+                    body={dict.product.noReviewsBody}
+                  />
+                )
               ) : (
                 <ul className="space-y-5">
                   {reviews.map((r) => (
@@ -231,7 +244,13 @@ export default async function ProductPage({
                   the real ones, and never counted into the rating above:
                   these people bought from the supplier, not from us. */}
               {shownSupplierReviews.length > 0 ? (
-                <div className="mt-8 border-t border-line pt-6">
+                <div
+                  className={
+                    reviews.length > 0
+                      ? "mt-8 border-t border-line pt-6"
+                      : "mt-5"
+                  }
+                >
                   <h3 className="font-display text-[15px] text-fg">
                     {dict.product.supplierReviews} ({shownSupplierReviews.length})
                   </h3>
@@ -262,6 +281,28 @@ export default async function ProductPage({
                         >
                           {r.text}
                         </p>
+                        {r.images?.length ? (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {r.images.map((src, n) => (
+                              // Through our own proxy, so the supplier's
+                              // hostname never reaches the browser. Plain
+                              // img: next/image would need their host in
+                              // remotePatterns, which puts it back in the
+                              // markup.
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                key={n}
+                                src={`/api/review-image?u=${encodeURIComponent(src)}`}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                width={84}
+                                height={84}
+                                className="size-21 rounded-lg border border-line object-cover"
+                              />
+                            ))}
+                          </div>
+                        ) : null}
                       </li>
                     ))}
                   </ul>

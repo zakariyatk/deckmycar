@@ -221,11 +221,18 @@ export async function cjProductReviews(pid: string): Promise<SupplierReview[]> {
       const text = (c.comment ?? "").replace(/\s+/g, " ").trim();
       const rating = typeof c.score === "number" ? c.score : null;
       if (!text || rating === null) continue;
+      // A buyer's own photo of the thing, which is worth more than the
+      // words beside it. Three is plenty for a thumbnail row.
+      const images = (Array.isArray(c.commentUrls) ? c.commentUrls : [])
+        .filter((u): u is string => typeof u === "string" && u.startsWith("https://"))
+        .slice(0, 3);
+
       out.push({
         text: text.slice(0, 600),
         rating: Math.max(1, Math.min(5, Math.round(rating))),
         country: (c.countryCode ?? "").toUpperCase().slice(0, 2),
         date: (c.commentDate ?? "").slice(0, 10),
+        ...(images.length ? { images } : {}),
       });
     }
     if (list.length < 50) break;

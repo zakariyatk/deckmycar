@@ -187,6 +187,7 @@ export interface CjComment {
   countryCode?: string | null;
   commentDate?: string | null;
   commentUser?: string | null;
+  commentUrls?: string[] | null;
 }
 
 /**

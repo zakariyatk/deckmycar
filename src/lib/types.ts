@@ -352,6 +352,12 @@ export interface StoreSettings {
 /** One review from the supplier's listing, kept only in the fields we show. */
 export interface SupplierReview {
   text: string;
+  /**
+   * Photos the reviewer attached, as supplier URLs. Served through this
+   * site's own image proxy so the supplier's hostname never reaches a
+   * customer's browser.
+   */
+  images?: string[];
   rating: number;
   /** ISO 3166 country of the buyer, as the supplier recorded it. */
   country: string;
