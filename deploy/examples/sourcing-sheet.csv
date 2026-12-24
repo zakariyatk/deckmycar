@@ -1,0 +1,19 @@
+# What I need from you, per product. Fill a row for each one and send it back.
+# Leave anything you cannot find blank. Blank is fine; a guess is not.
+#
+# I turn this into the real import row: I write the title, the description,
+# the features and the Arabic, work out the selling price from the landed
+# cost, and choose the category. You supply only what the supplier states.
+#
+# On shipping: use the supplier's own "Ship to" box, set to Qatar, and give
+# the figure it shows. It is often more than the item itself, and it is what
+# sets the selling price.
+#
+# On fitment: copy the supplier's exact words. If they say nothing, leave it
+# blank. The listing will then say compatibility is not specified, which is
+# true and is better than a guess that causes a return.
+#
+# The example row below is invented, not a real product.
+#
+supplier_url,item_price_usd,shipping_to_qatar_usd,processing_days,stock,specs_from_their_table,fitment_words,photo_count
+https://example-supplier.test/item/000000,12.00,8.50,3,500,"Resolution: 1920x1080 | Viewing angle: 140 degrees | Power: 12V | Weight: 210g","Universal fit",4
