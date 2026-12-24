@@ -17,6 +17,7 @@ import { ChevronRight, InfoIcon, StarIcon, TruckIcon } from "@/components/ui/ico
 
 import { productBySlug, ratingsFor, relatedProducts } from "@/lib/catalog";
 import { getRatingSummary, reviewsForProduct } from "@/lib/reviews";
+import { withoutDeliveryTalk } from "@/lib/supplier-reviews";
 import { readSettings } from "@/lib/db";
 import { getDict } from "@/lib/server-locale";
 import { breadcrumbJsonLd, productJsonLd } from "@/lib/seo";
@@ -68,6 +69,9 @@ export default async function ProductPage({
   const category = CATEGORY_BY_SLUG.get(product.category);
   const rating = getRatingSummary(product.id);
   const reviews = reviewsForProduct(product.id);
+  // Shipping talk is about the supplier's courier, not ours, and a shopper
+  // skimming the page will read "came in 2 weeks" as a promise from us.
+  const shownSupplierReviews = withoutDeliveryTalk(product.supplierReviews);
   const related = await relatedProducts(product, 4);
   const relatedRatings = ratingsFor(related);
 
@@ -226,16 +230,16 @@ export default async function ProductPage({
               {/* The supplier's own buyers. Kept in their own block, after
                   the real ones, and never counted into the rating above:
                   these people bought from the supplier, not from us. */}
-              {product.supplierReviews.length > 0 ? (
+              {shownSupplierReviews.length > 0 ? (
                 <div className="mt-8 border-t border-line pt-6">
                   <h3 className="font-display text-[15px] text-fg">
-                    {dict.product.supplierReviews} ({product.supplierReviews.length})
+                    {dict.product.supplierReviews} ({shownSupplierReviews.length})
                   </h3>
                   <p className="mt-1.5 text-[12.5px] leading-snug text-faint">
                     {dict.product.supplierReviewsNote}
                   </p>
                   <ul className="mt-4 space-y-3">
-                    {product.supplierReviews.slice(0, 20).map((r, i) => (
+                    {shownSupplierReviews.slice(0, 20).map((r, i) => (
                       <li key={i} className="rounded-xl border border-line bg-card/60 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="inline-flex text-gold">
